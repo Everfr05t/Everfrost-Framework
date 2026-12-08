@@ -1,0 +1,15 @@
+/vendor/
+/build/
+/coverage/
+/.phpunit.cache/
+/.php-cs-fixer.cache
+/.phpstan.cache/
+
+/.env
+/.env.local
+
+/.idea/
+/.vscode/
+
+.DS_Store
+Thumbs.db

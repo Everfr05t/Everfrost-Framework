@@ -1,0 +1,46 @@
+{
+    "name": "everfrost/framework",
+    "description": "A modular and lightweight PHP framework for building web applications and services.",
+    "type": "library",
+    "license": "MPL-2.0",
+    "keywords": [
+        "everfrost",
+        "framework",
+        "php",
+        "http",
+        "modular",
+        "application"
+    ],
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.2",
+        "phpunit/phpunit": "^13.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Everfrost\\Framework\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Everfrost\\Framework\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse",
+        "lint": "php-cs-fixer fix --dry-run --diff",
+        "fix": "php-cs-fixer fix",
+        "check": [
+            "@test",
+            "@analyse",
+            "@lint"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
