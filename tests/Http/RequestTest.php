@@ -44,4 +44,31 @@ final class RequestTest extends TestCase
         $request = new Request("POST", "/login", body: ["password" => " secret "]);
         self::assertSame(" secret ", $request->input("password"));
     }
+
+    public function testItStoresHeaders(): void
+    {
+        $request = new Request('GET', '/', headers: ['Accept' => 'application/json']);
+
+        self::assertSame('application/json', $request->header('accept'));
+        self::assertTrue($request->hasHeader('Accept'));
+    }
+
+    public function testItAddsHeadersImmutably(): void
+    {
+        $request = new Request('GET', '/');
+
+        $modified = $request->withHeader('Accept', 'application/json');
+
+        self::assertFalse($request->hasHeader('Accept'));
+        self::assertTrue($modified->hasHeader('Accept'));
+    }
+
+    public function testItPreservesHeadersWhenAddingAttributes(): void
+    {
+        $request = new Request('GET', '/', headers: ['Accept' => 'application/json']);
+        $modified = $request->withAttribute('user.id', 42);
+
+        self::assertSame('application/json', $modified->header('Accept'));
+        self::assertSame(42, $modified->attribute('user.id'));
+    }
 }

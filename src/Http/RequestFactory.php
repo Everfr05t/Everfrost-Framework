@@ -21,6 +21,7 @@ final class RequestFactory
             path: $path,
             query: $this->normalizeInput($_GET),
             body: $this->normalizeInput($_POST),
+            headers: $this->extractHeaders(),
         );
     }
 
@@ -45,5 +46,40 @@ final class RequestFactory
         }
 
         return $normalized;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function extractHeaders(): array
+    {
+        $headers = [];
+
+        foreach ($_SERVER as $key => $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+
+            if ($key === 'HTTP_PROXY') {
+                continue;
+            }
+
+            if (str_starts_with($key, 'HTTP_')) {
+                $name = strtolower(str_replace('_', '-', substr($key, 5)));
+
+                $headers[$name] = $value;
+            }
+        }
+
+        foreach (['CONTENT_TYPE', 'CONTENT_LENGTH'] as $key) {
+            $value = $_SERVER[$key] ?? null;
+
+            if (is_string($value)) {
+                $name = strtolower(str_replace('_', '-', $key));
+                $headers[$name] = $value;
+            }
+        }
+
+        return $headers;
     }
 }

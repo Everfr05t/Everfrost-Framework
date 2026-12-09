@@ -6,13 +6,23 @@ namespace Everfrost\Framework\Http;
 
 final readonly class Request
 {
+    private HeaderBag $headers;
+
     /**
      * @param array<string, mixed> $query
      * @param array<string, mixed> $body
      * @param array<string, mixed> $attributes
+     * @param array<string, string> $headers
      */
-    public function __construct(private string $method, private string $path, private array $query = [], private array $body = [], private array $attributes = [])
-    {
+    public function __construct(
+        private string $method,
+        private string $path,
+        private array $query = [],
+        private array $body = [],
+        private array $attributes = [],
+        array $headers = []
+    ) {
+        $this->headers = new HeaderBag($headers);
     }
 
     public function method(): string
@@ -45,11 +55,48 @@ final readonly class Request
         $attributes = $this->attributes;
         $attributes[$name] = $value;
 
-        return new self($this->method, $this->path, $this->query, $this->body, $attributes);
+        return new self(
+            $this->method,
+            $this->path,
+            $this->query,
+            $this->body,
+            $attributes,
+            headers: $this->headers->all()
+        );
     }
 
     public function bodyField(string $name): mixed
     {
         return $this->body[$name] ?? null;
+    }
+
+    public function header(string $name, ?string $default = null): ?string
+    {
+        return $this->headers->get($name, $default);
+    }
+
+    public function hasHeader(string $name): bool
+    {
+        return $this->headers->has($name);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function headers(): array
+    {
+        return $this->headers->all();
+    }
+
+    public function withHeader(string $name, string $value): self
+    {
+        return new self(
+            $this->method,
+            $this->path,
+            $this->query,
+            $this->body,
+            $this->attributes,
+            $this->headers->with($name, $value)->all()
+        );
     }
 }
