@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Tests\Http;
 
+use Everfrost\Framework\Http\HttpStatus;
 use Everfrost\Framework\Http\Response;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 final class ResponseTest extends TestCase
@@ -47,5 +49,61 @@ final class ResponseTest extends TestCase
 
         self::assertTrue($response->hasHeader('Content-Type'));
         self::assertFalse($modified->hasHeader('Content-Type'));
+    }
+
+    public function testItAcceptsTypedHttpStatuses(): void
+    {
+        $response = new Response(status: HttpStatus::CREATED);
+        self::assertSame(201, $response->status());
+
+        self::assertSame(HttpStatus::CREATED, $response->httpStatus());
+    }
+
+    public function testJsonAcceptsTypedHttpStatuses(): void
+    {
+        $response = Response::json(['error' => 'Not Found'], HttpStatus::NOT_FOUND);
+
+        self::assertSame(404, $response->status());
+        self::assertTrue($response->isClientError());
+        self::assertTrue($response->isError());
+    }
+
+    public function testItRejectsStatusesBelowValidRange(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Response(status: 99);
+    }
+
+    public function testItRejectsStatusesAboveValidRange(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Response(status: 600);
+    }
+
+    public function testItSupportsUnlistedStatusCodes(): void
+    {
+        $response = new Response(status: 299);
+
+        self::assertSame(299, $response->status());
+        self::assertNull($response->httpStatus());
+        self::assertTrue($response->isSuccessful());
+    }
+
+    public function testItIdentifiesResponseCategories(): void
+    {
+        self::assertTrue((new Response(status: 100))->isInformational());
+        self::assertTrue((new Response(status: 200))->isSuccessful());
+        self::assertTrue((new Response(status: 302))->isRedirection());
+        self::assertTrue((new Response(status: 404))->isClientError());
+        self::assertTrue((new Response(status: 500))->isServerError());
+    }
+
+    public function testItPreservesStatusWhenAddingHeaders(): void
+    {
+        $response = new Response(status: HttpStatus::CREATED);
+        $modified = $response->withHeader('Location', '/projects/1');
+        self::assertSame(201, $modified->status());
+
+        self::assertSame(HttpStatus::CREATED, $modified->httpStatus());
     }
 }

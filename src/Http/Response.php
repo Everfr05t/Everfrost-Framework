@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Http;
 
+use InvalidArgumentException;
 use JsonException;
 
 final readonly class Response
 {
     private HeaderBag $headers;
+    private int $status;
 
     /**
      * @param array<string, string> $headers
      */
-    public function __construct(private string $body = '', private int $status = 200, array $headers = [])
+    public function __construct(private string $body = '', int|HttpStatus $status = HttpStatus::OK, array $headers = [])
     {
+        $statusCode = $status instanceof HttpStatus ? $status->value : $status;
+        if (!HttpStatus::isValid($statusCode)) {
+            throw new InvalidArgumentException('Invalid HTTP status code.');
+        }
+
+        $this->status = $statusCode;
         $this->headers = new HeaderBag($headers);
     }
 
@@ -23,7 +31,7 @@ final readonly class Response
      *
      * @throws JsonException
      */
-    public static function json(array $data, int $status = 200): self
+    public static function json(array $data, int|HttpStatus $status = HttpStatus::OK): self
     {
         return new self(
             json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
@@ -68,5 +76,40 @@ final readonly class Response
     public function withoutHeader(string $name): self
     {
         return new self($this->body, $this->status, $this->headers->without($name)->all());
+    }
+
+    public function httpStatus(): ?HttpStatus
+    {
+        return HttpStatus::tryFrom($this->status);
+    }
+
+    public function isInformational(): bool
+    {
+        return $this->status < 200;
+    }
+
+    public function isSuccessful(): bool
+    {
+        return $this->status >= 200 && $this->status < 300;
+    }
+
+    public function isRedirection(): bool
+    {
+        return $this->status >= 300 && $this->status < 400;
+    }
+
+    public function isClientError(): bool
+    {
+        return $this->status >= 400 && $this->status < 500;
+    }
+
+    public function isServerError(): bool
+    {
+        return $this->status >= 500;
+    }
+
+    public function isError(): bool
+    {
+        return $this->isClientError() || $this->isServerError();
     }
 }

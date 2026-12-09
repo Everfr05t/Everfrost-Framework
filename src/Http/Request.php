@@ -15,7 +15,7 @@ final readonly class Request
      * @param array<string, string> $headers
      */
     public function __construct(
-        private string $method,
+        private string|HttpMethod $method,
         private string $path,
         private array $query = [],
         private array $body = [],
@@ -27,7 +27,9 @@ final readonly class Request
 
     public function method(): string
     {
-        return strtoupper($this->method);
+        return $this->method instanceof HttpMethod
+            ? $this->method->value
+            : strtoupper($this->method);
     }
 
     public function path(): string
@@ -98,5 +100,27 @@ final readonly class Request
             $this->attributes,
             $this->headers->with($name, $value)->all()
         );
+    }
+
+    public function httpMethod(): ?HttpMethod
+    {
+        return HttpMethod::tryFrom($this->method());
+    }
+
+    public function isMethod(string|HttpMethod $method): bool
+    {
+        $value = $method instanceof HttpMethod ? $method->value : strtoupper($method);
+
+        return $this->method() === $value;
+    }
+
+    public function isSafe(): bool
+    {
+        return $this->httpMethod()?->isSafe() ?? false;
+    }
+
+    public function isIdempotent(): bool
+    {
+        return $this->httpMethod()?->isIdempotent() ?? false;
     }
 }

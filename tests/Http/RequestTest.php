@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Tests\Http;
 
+use Everfrost\Framework\Http\HttpMethod;
 use Everfrost\Framework\Http\Request;
 use PHPUnit\Framework\TestCase;
 
@@ -70,5 +71,58 @@ final class RequestTest extends TestCase
 
         self::assertSame('application/json', $modified->header('Accept'));
         self::assertSame(42, $modified->attribute('user.id'));
+    }
+
+    public function testItAcceptsTypedHttpMethods(): void
+    {
+        $request = new Request(HttpMethod::POST, '/projects');
+
+        self::assertSame('POST', $request->method());
+        self::assertSame(HttpMethod::POST, $request->httpMethod());
+    }
+
+    public function testItComparesHttpMethods(): void
+    {
+        $request = new Request(HttpMethod::GET, '/');
+
+        self::assertTrue($request->isMethod(HttpMethod::GET));
+        self::assertTrue($request->isMethod('get'));
+        self::assertFalse($request->isMethod(HttpMethod::POST));
+    }
+
+    public function testItSupportsExtensionMethods(): void
+    {
+        $request = new Request('PROPFIND', '/');
+
+        self::assertSame('PROPFIND', $request->method());
+        self::assertNull($request->httpMethod());
+        self::assertTrue($request->isMethod('PROPFIND'));
+        self::assertFalse($request->isSafe());
+        self::assertFalse($request->isIdempotent());
+    }
+
+    public function testItIdentifiesMethodProperties(): void
+    {
+        $get = new Request(HttpMethod::GET, '/');
+        $put = new Request(HttpMethod::PUT, '/');
+        $post = new Request(HttpMethod::POST, '/');
+
+        self::assertTrue($get->isSafe());
+        self::assertTrue($get->isIdempotent());
+
+        self::assertFalse($put->isSafe());
+        self::assertTrue($put->isIdempotent());
+
+        self::assertFalse($post->isSafe());
+        self::assertFalse($post->isIdempotent());
+    }
+
+    public function testItPreservesTypedMethodsWhenAddingAttributes(): void
+    {
+        $request = new Request(HttpMethod::GET, '/');
+        $modified = $request->withAttribute('example', true);
+
+        self::assertSame(HttpMethod::GET, $modified->httpMethod());
+        self::assertTrue($modified->attribute('example'));
     }
 }
