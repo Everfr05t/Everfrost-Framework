@@ -125,4 +125,33 @@ final class RequestTest extends TestCase
         self::assertSame(HttpMethod::GET, $modified->httpMethod());
         self::assertTrue($modified->attribute('example'));
     }
+
+    public function testItPreservesExplicitNullInputValues(): void
+    {
+        $request = new Request(
+            HttpMethod::PATCH,
+            '/projects/1',
+            body: [
+                'description' => null,
+            ]
+        );
+
+        self::assertNull($request->input('description', 'default'));
+        self::assertSame('default', $request->input('missing', 'default'));
+    }
+
+    public function testItPreservesBodyWhenAddingHeaders(): void
+    {
+        $request = new Request(
+            HttpMethod::POST,
+            '/projects',
+            body: [
+                'name' => 'Everfrost',
+                'active' => true,
+            ]
+        );
+        $modified = $request->withHeader('Accept', 'application/json');
+
+        self::assertSame($request->body(), $modified->body());
+    }
 }

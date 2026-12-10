@@ -4,59 +4,77 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Http;
 
+use Everfrost\Framework\Http\Exception\InvalidJsonBodyException;
+use Everfrost\Framework\Http\Exception\RequestBodyTooLargeException;
+use JsonException;
+use RuntimeException;
+
 final class RequestFactory
 {
+    private const MAX_JSON_BODY_SIZE = 1048576;
+
     public function fromGlobals(): Request
     {
-        $method = $this->serverString("REQUEST_METHOD", "GET");
-        $requestUri = $this->serverString("REQUEST_URI", "/");
+        $headers = $this->extractHeaders($_SERVER);
+
+        $rawBody = $this->isJsonContentType($headers['content-type'] ?? '') ? $this->readRawBody() : '';
+
+        return $this->fromArrays(
+            server: $_SERVER,
+            query: $_GET,
+            post: $_POST,
+            rawBody: $rawBody
+        );
+    }
+
+    /**
+     * @param array<array-key, mixed> $server
+     * @param array<array-key, mixed> $query
+     * @param array<array-key, mixed> $post
+     */
+    public function fromArrays(array $server = [], array $query = [], array $post = [], string $rawBody = ''): Request
+    {
+        $method = $this->serverString($server, 'REQUEST_METHOD', 'GET');
+        $requestUri = $this->serverString($server, 'REQUEST_URI', '/');
         $path = parse_url($requestUri, PHP_URL_PATH);
 
-        if (!is_string($path) || $path === "") {
-            $path = "/";
+        if (!is_string($path) || $path === '') {
+            $path = '/';
         }
+
+        $headers = $this->extractHeaders($server);
+        $body = $this->isJsonContentType($headers['content-type'] ?? '') ? $this->decodeJsonBody($rawBody) : $post;
 
         return new Request(
             method: $method,
             path: $path,
-            query: $this->normalizeInput($_GET),
-            body: $this->normalizeInput($_POST),
-            headers: $this->extractHeaders(),
+            query: $query,
+            body: $body,
+            headers: $headers
         );
     }
 
-    private function serverString(string $key, string $default): string
+    /**
+     * @param array<array-key, mixed> $server
+     */
+    private function serverString(array $server, string $key, string $default): string
     {
-        $value = $_SERVER[$key] ?? null;
+        $value = $server[$key] ?? null;
 
         return is_string($value) ? $value : $default;
     }
 
     /**
-     * @param array<array-key, mixed> $input
+     * @param array<array-key, mixed> $server
      *
-     * @return array<string, mixed>
-     */
-    private function normalizeInput(array $input): array
-    {
-        $normalized = [];
-
-        foreach ($input as $key => $value) {
-            $normalized[(string) $key] = $value;
-        }
-
-        return $normalized;
-    }
-
-    /**
      * @return array<string, string>
      */
-    private function extractHeaders(): array
+    private function extractHeaders(array $server): array
     {
         $headers = [];
 
-        foreach ($_SERVER as $key => $value) {
-            if (!is_string($value)) {
+        foreach ($server as $key => $value) {
+            if (!is_string($key) || !is_string($value)) {
                 continue;
             }
 
@@ -72,7 +90,7 @@ final class RequestFactory
         }
 
         foreach (['CONTENT_TYPE', 'CONTENT_LENGTH'] as $key) {
-            $value = $_SERVER[$key] ?? null;
+            $value = $server[$key] ?? null;
 
             if (is_string($value)) {
                 $name = strtolower(str_replace('_', '-', $key));
@@ -81,5 +99,48 @@ final class RequestFactory
         }
 
         return $headers;
+    }
+
+    private function isJsonContentType(string $contentType): bool
+    {
+        $mediaType = strtolower(trim(explode(';', $contentType, 2)[0]));
+
+        return $mediaType === 'application/json' || (
+            str_starts_with($mediaType, 'application/')
+            && str_ends_with($mediaType, '+json')
+        );
+    }
+
+    private function readRawBody(): string
+    {
+        $body = file_get_contents('php://input', false, null, 0, self::MAX_JSON_BODY_SIZE + 1);
+
+        if ($body === false) {
+            throw new RuntimeException('Unable to read the HTTP request body.');
+        }
+
+        return $body;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function decodeJsonBody(string $body): array
+    {
+        if (strlen($body) > self::MAX_JSON_BODY_SIZE) {
+            throw new RequestBodyTooLargeException('The JSON request body exceeds the allowed size.');
+        }
+
+        try {
+            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw new InvalidJsonBodyException('The request body contains invalid JSON.', 0, $exception);
+        }
+
+        if (!is_array($decoded)) {
+            throw new InvalidJsonBodyException('The JSON request body must be an object or an array.');
+        }
+
+        return $decoded;
     }
 }

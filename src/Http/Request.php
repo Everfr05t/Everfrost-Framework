@@ -9,8 +9,8 @@ final readonly class Request
     private HeaderBag $headers;
 
     /**
-     * @param array<string, mixed> $query
-     * @param array<string, mixed> $body
+     * @param array<array-key, mixed> $query
+     * @param array<array-key, mixed> $body
      * @param array<string, mixed> $attributes
      * @param array<string, string> $headers
      */
@@ -42,9 +42,9 @@ final readonly class Request
         return $this->query[$key] ?? $default;
     }
 
-    public function input(string $key, mixed $default = null): mixed
+    public function input(string|int $key, mixed $default = null): mixed
     {
-        return $this->body[$key] ?? $default;
+        return array_key_exists($key, $this->body) ? $this->body[$key] : $default;
     }
 
     public function attribute(string $name, mixed $default = null): mixed
@@ -122,5 +122,13 @@ final readonly class Request
     public function isIdempotent(): bool
     {
         return $this->httpMethod()?->isIdempotent() ?? false;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    public function body(): array
+    {
+        return $this->body;
     }
 }
