@@ -12,7 +12,8 @@ final readonly class Request
      * @param array<array-key, mixed> $query
      * @param array<array-key, mixed> $body
      * @param array<string, mixed> $attributes
-     * @param array<string, string> $headers
+     * @param array<array-key, string|list<string>> $headers
+     * @param array<array-key, string> $cookies
      */
     public function __construct(
         private string|HttpMethod $method,
@@ -20,7 +21,8 @@ final readonly class Request
         private array $query = [],
         private array $body = [],
         private array $attributes = [],
-        array $headers = []
+        array $headers = [],
+        private array $cookies = []
     ) {
         $this->headers = new HeaderBag($headers);
     }
@@ -58,12 +60,13 @@ final readonly class Request
         $attributes[$name] = $value;
 
         return new self(
-            $this->method,
-            $this->path,
-            $this->query,
-            $this->body,
-            $attributes,
-            headers: $this->headers->all()
+            method: $this->method,
+            path: $this->path,
+            query: $this->query,
+            body: $this->body,
+            attributes: $attributes,
+            headers: $this->headers->allValues(),
+            cookies: $this->cookies
         );
     }
 
@@ -83,7 +86,7 @@ final readonly class Request
     }
 
     /**
-     * @return array<string, string>
+     * @return array<array-key, string>
      */
     public function headers(): array
     {
@@ -93,12 +96,13 @@ final readonly class Request
     public function withHeader(string $name, string $value): self
     {
         return new self(
-            $this->method,
-            $this->path,
-            $this->query,
-            $this->body,
-            $this->attributes,
-            $this->headers->with($name, $value)->all()
+            method: $this->method,
+            path: $this->path,
+            query: $this->query,
+            body: $this->body,
+            attributes: $this->attributes,
+            headers: $this->headers->with($name, $value)->allValues(),
+            cookies: $this->cookies
         );
     }
 
@@ -130,5 +134,31 @@ final readonly class Request
     public function body(): array
     {
         return $this->body;
+    }
+
+    public function cookie(string $name, ?string $default = null): ?string
+    {
+        return $this->cookies[$name] ?? $default;
+    }
+
+    public function hasCookie(string $name): bool
+    {
+        return isset($this->cookies[$name]);
+    }
+
+    /**
+     * @return array<array-key, string>
+     */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function headerValues(string $name): array
+    {
+        return $this->headers->getAll($name);
     }
 }

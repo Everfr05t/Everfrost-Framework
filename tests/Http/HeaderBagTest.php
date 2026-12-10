@@ -78,4 +78,29 @@ final class HeaderBagTest extends TestCase
         $headers = new HeaderBag(['Content-Type' => 'application/json']);
         self::assertSame(['Content-Type' => 'application/json'], $headers->all());
     }
+
+    public function testItSupportsMultipleHeaderValues(): void
+    {
+        $headers = new HeaderBag(['Set-Cookie' => ['a=1', 'b=2']]);
+
+        self::assertSame(['a=1', 'b=2'], $headers->getAll('set-cookie'));
+        self::assertSame('a=1', $headers->get('Set-Cookie'));
+    }
+
+    public function testItAddsHeaderValuesImmutably(): void
+    {
+        $headers = new HeaderBag(['Set-Cookie' => 'a=1']);
+        $modified = $headers->withAdded('set-cookie', 'b=2');
+
+        self::assertSame(['a=1'], $headers->getAll('Set-Cookie'));
+        self::assertSame(['a=1', 'b=2'], $modified->getAll('Set-Cookie'));
+    }
+
+    public function testItReplacesMultipleHeaderValues(): void
+    {
+        $headers = new HeaderBag(['Set-Cookie' => ['a=1', 'b=2']]);
+        $modified = $headers->with('Set-Cookie', 'c=3');
+
+        self::assertSame(['c=3'], $modified->getAll('Set-Cookie'));
+    }
 }

@@ -23,7 +23,8 @@ final class RequestFactory
             server: $_SERVER,
             query: $_GET,
             post: $_POST,
-            rawBody: $rawBody
+            rawBody: $rawBody,
+            cookies: $_COOKIE
         );
     }
 
@@ -31,8 +32,9 @@ final class RequestFactory
      * @param array<array-key, mixed> $server
      * @param array<array-key, mixed> $query
      * @param array<array-key, mixed> $post
+     * @param array<array-key, mixed> $cookies
      */
-    public function fromArrays(array $server = [], array $query = [], array $post = [], string $rawBody = ''): Request
+    public function fromArrays(array $server = [], array $query = [], array $post = [], string $rawBody = '', array $cookies = []): Request
     {
         $method = $this->serverString($server, 'REQUEST_METHOD', 'GET');
         $requestUri = $this->serverString($server, 'REQUEST_URI', '/');
@@ -50,7 +52,8 @@ final class RequestFactory
             path: $path,
             query: $query,
             body: $body,
-            headers: $headers
+            headers: $headers,
+            cookies: $this->normalizeCookies($cookies)
         );
     }
 
@@ -142,5 +145,23 @@ final class RequestFactory
         }
 
         return $decoded;
+    }
+
+    /**
+     * @param array<array-key, mixed> $cookies
+     *
+     * @return array<array-key, string>
+     */
+    private function normalizeCookies(array $cookies): array
+    {
+        $normalized = [];
+
+        foreach ($cookies as $name => $value) {
+            if (is_string($value)) {
+                $normalized[$name] = $value;
+            }
+        }
+
+        return $normalized;
     }
 }

@@ -154,4 +154,23 @@ final class RequestTest extends TestCase
 
         self::assertSame($request->body(), $modified->body());
     }
+
+    public function testItStoresCookies(): void
+    {
+        $request = new Request('GET', '/', cookies: ['language' => 'fr-FR',]);
+
+        self::assertSame('fr-FR', $request->cookie('language'));
+        self::assertTrue($request->hasCookie('language'));
+        self::assertFalse($request->hasCookie('missing'));
+        self::assertSame('default', $request->cookie('missing', 'default'));
+    }
+
+    public function testItPreservesCookiesAndMultipleHeaders(): void
+    {
+        $request = new Request('GET', '/', headers: ['Accept' => ['text/html', 'application/json']], cookies: ['language' => 'fr-FR']);
+        $modified = $request->withAttribute('example', true)->withHeader('X-Test', 'value');
+
+        self::assertSame('fr-FR', $modified->cookie('language'));
+        self::assertSame(['text/html', 'application/json'], $modified->headerValues('Accept'));
+    }
 }

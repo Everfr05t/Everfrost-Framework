@@ -8,24 +8,30 @@ use InvalidArgumentException;
 
 final readonly class HeaderBag
 {
-    /** @var array<string, array{name: string, value: string}> */
+    /** @var array<array-key, array{name: string, values: non-empty-list<string>}> */
     private array $entries;
 
     /**
-     * @param array<string, string> $headers
+     * @param array<array-key, string|list<string>> $headers
      */
     public function __construct(array $headers = [])
     {
         $entries = [];
 
-        foreach ($headers as $name => $value) {
+        foreach ($headers as $name => $values) {
+            $name = (string) $name;
             self::validateName($name);
-            self::validateValue($value);
 
-            $entries[strtolower($name)] = [
-                'name' => $name,
-                'value' => $value,
-            ];
+            $values = is_string($values) ? [$values] : $values;
+            if ($values === []) {
+                throw new InvalidArgumentException('HTTP headers must contain at least one value.');
+            }
+
+            foreach ($values as $value) {
+                self::validateValue($value);
+            }
+
+            $entries[strtolower($name)] = ['name' => $name, 'values' => $values];
         }
 
         $this->entries = $entries;
@@ -38,18 +44,40 @@ final readonly class HeaderBag
 
     public function get(string $name, ?string $default = null): ?string
     {
-        return $this->entries[strtolower($name)]['value'] ?? $default;
+        return $this->entries[strtolower($name)]['values'][0] ?? $default;
     }
 
     /**
-     * @return array<string, string>
+     * @return list<string>
+     */
+    public function getAll(string $name): array
+    {
+        return $this->entries[strtolower($name)]['values'] ?? [];
+    }
+
+    /**
+     * @return array<array-key, string>
      */
     public function all(): array
     {
         $headers = [];
 
         foreach ($this->entries as $entry) {
-            $headers[$entry['name']] = $entry['value'];
+            $headers[$entry['name']] = $entry['values'][0];
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @return array<array-key, non-empty-list<string>>
+     */
+    public function allValues(): array
+    {
+        $headers = [];
+
+        foreach ($this->entries as $entry) {
+            $headers[$entry['name']] = $entry['values'];
         }
 
         return $headers;
@@ -57,18 +85,31 @@ final readonly class HeaderBag
 
     public function with(string $name, string $value): self
     {
-        $headers = $this->without($name)->all();
-        $headers[$name] = $value;
+        return $this->withValues($name, [$value]);
+    }
+
+    public function withAdded(string $name, string $value): self
+    {
+        return $this->withValues($name, [...$this->getAll($name), $value]);
+    }
+
+    /**
+     * @param non-empty-list<string> $values
+     */
+    private function withValues(string $name, array $values): self
+    {
+        $headers = $this->without($name)->allValues();
+        $headers[$name] = $values;
 
         return new self($headers);
     }
 
     public function without(string $name): self
     {
-        $headers = $this->all();
+        $headers = $this->allValues();
 
-        foreach ($headers as $headerName => $value) {
-            if (strcasecmp($headerName, $name) === 0) {
+        foreach (array_keys($headers) as $headerName) {
+            if (strcasecmp((string) $headerName, $name) === 0) {
                 unset($headers[$headerName]);
             }
         }

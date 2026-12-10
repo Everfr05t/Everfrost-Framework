@@ -16,6 +16,7 @@ final class RequestFactoryTest extends TestCase
         $_SERVER = [];
         $_GET = [];
         $_POST = [];
+        $_COOKIE = [];
     }
 
     public function testItCreatesARequestFromGlobals(): void
@@ -179,5 +180,23 @@ final class RequestFactoryTest extends TestCase
             ],
             rawBody: str_repeat(' ', 1048577)
         );
+    }
+
+    public function testItExtractsCookiesFromGlobals(): void
+    {
+        $_SERVER = [];
+        $_GET = [];
+        $_POST = [];
+        $_COOKIE = [
+            'language' => 'fr-FR',
+            'session' => 'abc123',
+            'invalid' => ['value'],
+        ];
+
+        $request = (new RequestFactory())->fromGlobals();
+
+        self::assertSame('fr-FR', $request->cookie('language'));
+        self::assertSame('abc123', $request->cookie('session'));
+        self::assertFalse($request->hasCookie('invalid'));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Http;
 
+use Everfrost\Framework\Http\Cookie\Cookie;
 use InvalidArgumentException;
 use JsonException;
 
@@ -13,7 +14,7 @@ final readonly class Response
     private int $status;
 
     /**
-     * @param array<string, string> $headers
+     * @param array<array-key, string|list<string>> $headers
      */
     public function __construct(private string $body = '', int|HttpStatus $status = HttpStatus::OK, array $headers = [])
     {
@@ -51,7 +52,7 @@ final readonly class Response
     }
 
     /**
-     * @return array<string, string>
+     * @return array<array-key, string>
      */
     public function headers(): array
     {
@@ -70,12 +71,12 @@ final readonly class Response
 
     public function withHeader(string $name, string $value): self
     {
-        return new self($this->body, $this->status, $this->headers->with($name, $value)->all());
+        return new self($this->body, $this->status, $this->headers->with($name, $value)->allValues());
     }
 
     public function withoutHeader(string $name): self
     {
-        return new self($this->body, $this->status, $this->headers->without($name)->all());
+        return new self($this->body, $this->status, $this->headers->without($name)->allValues());
     }
 
     public function httpStatus(): ?HttpStatus
@@ -111,5 +112,31 @@ final readonly class Response
     public function isError(): bool
     {
         return $this->isClientError() || $this->isServerError();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function headerValues(string $name): array
+    {
+        return $this->headers->getAll($name);
+    }
+
+    /**
+     * @return array<array-key, non-empty-list<string>>
+     */
+    public function allHeaderValues(): array
+    {
+        return $this->headers->allValues();
+    }
+
+    public function withAddedHeader(string $name, string $value): self
+    {
+        return new self($this->body, $this->status, $this->headers->withAdded($name, $value)->allValues());
+    }
+
+    public function withCookie(Cookie $cookie): self
+    {
+        return $this->withAddedHeader('Set-Cookie', $cookie->toHeader());
     }
 }

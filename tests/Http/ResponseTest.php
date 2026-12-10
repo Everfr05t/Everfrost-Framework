@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Tests\Http;
 
+use Everfrost\Framework\Http\Cookie\Cookie;
 use Everfrost\Framework\Http\HttpStatus;
 use Everfrost\Framework\Http\Response;
 use InvalidArgumentException;
@@ -105,5 +106,35 @@ final class ResponseTest extends TestCase
         self::assertSame(201, $modified->status());
 
         self::assertSame(HttpStatus::CREATED, $modified->httpStatus());
+    }
+
+    public function testItAddsCookiesImmutably(): void
+    {
+        $response = new Response();
+        $modified = $response->withCookie(new Cookie('session', 'abc123'));
+
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+        self::assertSame(
+            [
+            'session=abc123; Path=/; Secure; HttpOnly; SameSite=Lax',
+            ],
+            $modified->headerValues('Set-Cookie')
+        );
+    }
+
+    public function testItSupportsMultipleCookies(): void
+    {
+        $response = (new Response())->withCookie(new Cookie('session', 'abc123'))->withCookie(new Cookie('language', 'fr-FR'));
+
+        self::assertCount(2, $response->headerValues('Set-Cookie'));
+    }
+
+    public function testItPreservesCookiesWhenChangingHeaders(): void
+    {
+        $response = (new Response())->withCookie(new Cookie('first', '1'))->withCookie(new Cookie('second', '2'))
+            ->withHeader('X-Test', 'value')->withoutHeader('X-Test');
+
+        self::assertCount(2, $response->headerValues('Set-Cookie'));
+        self::assertFalse($response->hasHeader('X-Test'));
     }
 }
