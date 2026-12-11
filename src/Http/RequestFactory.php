@@ -6,6 +6,7 @@ namespace Everfrost\Framework\Http;
 
 use Everfrost\Framework\Http\Exception\InvalidJsonBodyException;
 use Everfrost\Framework\Http\Exception\RequestBodyTooLargeException;
+use Everfrost\Framework\Http\Upload\UploadedFileFactory;
 use JsonException;
 use RuntimeException;
 
@@ -24,7 +25,8 @@ final class RequestFactory
             query: $_GET,
             post: $_POST,
             rawBody: $rawBody,
-            cookies: $_COOKIE
+            cookies: $_COOKIE,
+            files: $_FILES
         );
     }
 
@@ -33,9 +35,16 @@ final class RequestFactory
      * @param array<array-key, mixed> $query
      * @param array<array-key, mixed> $post
      * @param array<array-key, mixed> $cookies
+     * @param array<array-key, mixed> $files
      */
-    public function fromArrays(array $server = [], array $query = [], array $post = [], string $rawBody = '', array $cookies = []): Request
-    {
+    public function fromArrays(
+        array $server = [],
+        array $query = [],
+        array $post = [],
+        string $rawBody = '',
+        array $cookies = [],
+        array $files = []
+    ): Request {
         $method = $this->serverString($server, 'REQUEST_METHOD', 'GET');
         $requestUri = $this->serverString($server, 'REQUEST_URI', '/');
         $path = parse_url($requestUri, PHP_URL_PATH);
@@ -53,7 +62,8 @@ final class RequestFactory
             query: $query,
             body: $body,
             headers: $headers,
-            cookies: $this->normalizeCookies($cookies)
+            cookies: $this->normalizeCookies($cookies),
+            files: (new UploadedFileFactory())->fromArray($files)
         );
     }
 

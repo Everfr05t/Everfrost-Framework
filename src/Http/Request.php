@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Http;
 
+use Everfrost\Framework\Http\Upload\UploadedFile;
+
 final readonly class Request
 {
     private HeaderBag $headers;
@@ -14,6 +16,7 @@ final readonly class Request
      * @param array<string, mixed> $attributes
      * @param array<array-key, string|list<string>> $headers
      * @param array<array-key, string> $cookies
+     * @param array<array-key, list<UploadedFile>> $files
      */
     public function __construct(
         private string|HttpMethod $method,
@@ -22,7 +25,8 @@ final readonly class Request
         private array $body = [],
         private array $attributes = [],
         array $headers = [],
-        private array $cookies = []
+        private array $cookies = [],
+        private array $files = []
     ) {
         $this->headers = new HeaderBag($headers);
     }
@@ -66,7 +70,8 @@ final readonly class Request
             body: $this->body,
             attributes: $attributes,
             headers: $this->headers->allValues(),
-            cookies: $this->cookies
+            cookies: $this->cookies,
+            files: $this->files
         );
     }
 
@@ -102,7 +107,8 @@ final readonly class Request
             body: $this->body,
             attributes: $this->attributes,
             headers: $this->headers->with($name, $value)->allValues(),
-            cookies: $this->cookies
+            cookies: $this->cookies,
+            files: $this->files
         );
     }
 
@@ -160,5 +166,31 @@ final readonly class Request
     public function headerValues(string $name): array
     {
         return $this->headers->getAll($name);
+    }
+
+    public function file(string $name, int $index = 0): ?UploadedFile
+    {
+        return $this->files[$name][$index] ?? null;
+    }
+
+    /**
+    * @return list<UploadedFile>
+    */
+    public function filesFor(string $name): array
+    {
+        return $this->files[$name] ?? [];
+    }
+
+    /**
+    * @return array<array-key, list<UploadedFile>>
+    */
+    public function files(): array
+    {
+        return $this->files;
+    }
+
+    public function hasFile(string $name, int $index = 0): bool
+    {
+        return $this->file($name, $index)?->isSuccessful() ?? false;
     }
 }

@@ -6,6 +6,8 @@ namespace Everfrost\Framework\Tests\Http;
 
 use Everfrost\Framework\Http\HttpMethod;
 use Everfrost\Framework\Http\Request;
+use Everfrost\Framework\Http\Upload\UploadedFile;
+use Everfrost\Framework\Http\Upload\UploadError;
 use PHPUnit\Framework\TestCase;
 
 final class RequestTest extends TestCase
@@ -172,5 +174,37 @@ final class RequestTest extends TestCase
 
         self::assertSame('fr-FR', $modified->cookie('language'));
         self::assertSame(['text/html', 'application/json'], $modified->headerValues('Accept'));
+    }
+
+    public function testItStoresUploadedFiles(): void
+    {
+        $file = new UploadedFile('document.pdf', 'application/pdf', '/tmp/upload', 1024, UploadError::OK);
+
+        $request = new Request(
+            'POST',
+            '/documents',
+            files: ['document' => [$file]]
+        );
+
+        self::assertSame($file, $request->file('document'));
+        self::assertTrue($request->hasFile('document'));
+        self::assertFalse($request->hasFile('missing'));
+        self::assertNull($request->file('missing'));
+        self::assertSame([$file], $request->filesFor('document'));
+    }
+
+    public function testItPreservesUploadedFilesWhenModified(): void
+    {
+        $file = new UploadedFile('document.pdf', 'application/pdf', '/tmp/upload', 1024, UploadError::OK);
+
+        $request = new Request(
+            'POST',
+            '/documents',
+            files: ['document' => [$file]]
+        );
+        $modified = $request->withAttribute('user.id', 42)->withHeader('X-Test', 'value');
+
+        self::assertSame($file, $modified->file('document'));
+        self::assertSame($request->files(), $modified->files());
     }
 }

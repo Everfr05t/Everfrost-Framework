@@ -17,6 +17,7 @@ final class RequestFactoryTest extends TestCase
         $_GET = [];
         $_POST = [];
         $_COOKIE = [];
+        $_FILES = [];
     }
 
     public function testItCreatesARequestFromGlobals(): void
@@ -198,5 +199,33 @@ final class RequestFactoryTest extends TestCase
         self::assertSame('fr-FR', $request->cookie('language'));
         self::assertSame('abc123', $request->cookie('session'));
         self::assertFalse($request->hasCookie('invalid'));
+    }
+
+    public function testItExtractsUploadedFilesFromGlobals(): void
+    {
+        $_SERVER = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/documents',
+            'CONTENT_TYPE' => 'multipart/form-data',
+        ];
+        $_GET = [];
+        $_POST = [];
+        $_COOKIE = [];
+        $_FILES = [
+            'document' => [
+                'name' => 'contract.pdf',
+                'type' => 'application/pdf',
+                'tmp_name' => '/tmp/upload',
+                'size' => 1024,
+                'error' => UPLOAD_ERR_OK,
+            ],
+        ];
+
+        $request = (new RequestFactory())->fromGlobals();
+        $file = $request->file('document');
+
+        self::assertNotNull($file);
+        self::assertSame('contract.pdf', $file->clientFilename());
+        self::assertTrue($request->hasFile('document'));
     }
 }
