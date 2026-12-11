@@ -25,6 +25,7 @@ final readonly class Response
 
         $this->status = $statusCode;
         $this->headers = new HeaderBag($headers);
+        $this->validate();
     }
 
     /**
@@ -179,5 +180,62 @@ final readonly class Response
     public function withCookie(Cookie $cookie): self
     {
         return $this->withAddedHeader('Set-Cookie', $cookie->toHeader());
+    }
+
+    public function allowsBody(?string $requestMethod = null): bool
+    {
+        if ($requestMethod !== null && strtoupper($requestMethod) === HttpMethod::HEAD->value) {
+            return false;
+        }
+
+        return !$this->isInformational() && !in_array($this->status(), [204, 205, 304], true);
+    }
+
+    private function validate(): void
+    {
+        if (!$this->allowsBody() && $this->body !== '') {
+            throw new InvalidArgumentException('This HTTP status code does not allow a response body.');
+        }
+        if ($this->headers->has('Transfer-Encoding')) {
+            throw new InvalidArgumentException('Transfer-Encoding must be managed by the HTTP server.');
+        }
+
+        $this->validateContentLength();
+    }
+
+    private function validateContentLength(): void
+    {
+        $values = $this->headers->getAll('Content-Length');
+        if ($values === []) {
+            return;
+        }
+
+        if ($this->isInformational() || $this->status === 204) {
+            throw new InvalidArgumentException('This HTTP status code does not allow Content-Length.');
+        }
+        if (count($values) !== 1 || preg_match('/\A[0-9]+\z/', $values[0]) !== 1) {
+            throw new InvalidArgumentException('Invalid Content-Length header.');
+        }
+        if ($this->status === 205 && ltrim($values[0], '0') !== '') {
+            throw new InvalidArgumentException('A 205 response must have a zero content length.');
+        }
+    }
+
+    public function validateForEmission(?string $requestMethod = null): void
+    {
+        if (!$this->allowsBody($requestMethod)) {
+            return;
+        }
+
+        $contentLength = $this->header('Content-Length');
+        if ($contentLength === null) {
+            return;
+        }
+
+        $expected = ltrim($contentLength, '0');
+        $actual = ltrim((string) strlen($this->body), '0');
+        if ($expected !== $actual) {
+            throw new InvalidArgumentException('Content-Length does not match the response body size.');
+        }
     }
 }

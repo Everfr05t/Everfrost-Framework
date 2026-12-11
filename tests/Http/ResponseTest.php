@@ -8,6 +8,7 @@ use Everfrost\Framework\Http\Cookie\Cookie;
 use Everfrost\Framework\Http\HttpStatus;
 use Everfrost\Framework\Http\Response;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ResponseTest extends TestCase
@@ -225,5 +226,143 @@ final class ResponseTest extends TestCase
         self::assertSame('text/html; charset=utf-8', $modified->header('Content-Type'));
         self::assertSame('no-store', $modified->header('Cache-Control'));
         self::assertFalse($response->hasHeader('Cache-Control'));
+    }
+
+    #[DataProvider('bodyForbiddenStatusProvider')]
+    public function testItRejectsForbiddenResponseBodies(int $status): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('This HTTP status code does not allow a response body.');
+
+        new Response(body: 'Everfrost', status: $status);
+    }
+
+    /**
+    * @return array<string, array{int}>
+    */
+    public static function bodyForbiddenStatusProvider(): array
+    {
+        return [
+            'informational' => [100],
+            'no-content' => [204],
+            'reset-content' => [205],
+            'not-modified' => [304],
+        ];
+    }
+
+    #[DataProvider('contentLengthForbiddenStatusProvider')]
+    public function testItRejectsForbiddenContentLength(int $status): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Response(status: $status, headers: ['Content-Length' => '0']);
+    }
+
+    /**
+    * @return array<string, array{int}>
+    */
+    public static function contentLengthForbiddenStatusProvider(): array
+    {
+        return [
+            'informational' => [100],
+            'no-content' => [204],
+        ];
+    }
+
+    /**
+     * @param list<string> $values
+     */
+    #[DataProvider('invalidContentLengthProvider')]
+    public function testItRejectsInvalidContentLength(array $values): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Response(headers: ['Content-Length' => $values]);
+    }
+
+    /**
+    * @return array<string, array{list<string>}>
+    */
+    public static function invalidContentLengthProvider(): array
+    {
+        return [
+            'negative' => [['-1']],
+            'non-numeric' => [['invalid']],
+            'multiple' => [['10', '20']],
+            'comma-separated' => [['10, 20']],
+        ];
+    }
+
+    public function testNotModifiedAllowsRepresentationLength(): void
+    {
+        $response = new Response(status: HttpStatus::NOT_MODIFIED, headers: ['Content-Length' => '1024']);
+        $response->validateForEmission();
+
+        self::assertSame('1024', $response->header('Content-Length'));
+        self::assertFalse($response->allowsBody());
+    }
+
+    public function testResetContentRejectsNonZeroLength(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Response(
+            status: HttpStatus::RESET_CONTENT,
+            headers: ['Content-Length' => '10']
+        );
+    }
+
+    public function testResetContentAllowsZeroLength(): void
+    {
+        $response = new Response(status: HttpStatus::RESET_CONTENT, headers: ['Content-Length' => '0']);
+
+        self::assertFalse($response->allowsBody());
+        self::assertSame('0', $response->header('Content-Length'));
+    }
+
+    public function testItRejectsManualTransferEncoding(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Response(headers: ['Transfer-Encoding' => 'chunked']);
+    }
+
+    public function testHeadRequestsDoNotAllowBodyEmission(): void
+    {
+        $response = Response::text('Everfrost');
+
+        self::assertTrue($response->allowsBody('GET'));
+        self::assertTrue($response->allowsBody('POST'));
+
+        self::assertFalse($response->allowsBody('HEAD'));
+        self::assertFalse($response->allowsBody('head'));
+
+        self::assertSame('Everfrost', $response->body());
+    }
+
+    public function testHeadAllowsRepresentationLength(): void
+    {
+        $response = new Response(headers: ['Content-Length' => '1024']);
+        $response->validateForEmission('HEAD');
+
+        self::assertSame('1024', $response->header('Content-Length'));
+        self::assertFalse($response->allowsBody('HEAD'));
+    }
+
+    public function testItRejectsMismatchedContentLength(): void
+    {
+        $response = Response::text('Everfrost')->withHeader('Content-Length', '100');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $response->validateForEmission('GET');
+    }
+
+    public function testItMeasuresContentLengthInBytes(): void
+    {
+        $response = Response::text("\xC3\xA9")->withHeader('Content-Length', '2');
+        $response->validateForEmission('GET');
+
+        self::assertSame('2', $response->header('Content-Length'));
     }
 }

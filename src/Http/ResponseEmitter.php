@@ -6,8 +6,16 @@ namespace Everfrost\Framework\Http;
 
 final class ResponseEmitter
 {
-    public function emit(Response $response): void
+    public function emit(Response $response, ?Request $request = null): void
     {
+        $method = $request?->method();
+        if ($method === null) {
+            $serverMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+
+            $method = is_string($serverMethod) ? $serverMethod : null;
+        }
+
+        $response->validateForEmission($method);
         http_response_code($response->status());
 
         foreach ($response->allHeaderValues() as $name => $values) {
@@ -17,6 +25,11 @@ final class ResponseEmitter
                 header(sprintf('%s: %s', $name, $value), $replace);
             }
         }
-        echo $response->body();
+
+        http_response_code($response->status());
+
+        if ($response->allowsBody($method)) {
+            echo $response->body();
+        }
     }
 }
