@@ -35,9 +35,50 @@ final readonly class Response
     public static function json(array $data, int|HttpStatus $status = HttpStatus::OK): self
     {
         return new self(
-            json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-            $status,
-            ['Content-Type' => 'application/json; charset=utf-8']
+            body: json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+            status: $status,
+            headers: ['Content-Type' => 'application/json; charset=utf-8']
+        );
+    }
+
+    public static function html(string $body, int|HttpStatus $status = HttpStatus::OK): self
+    {
+        return new self(
+            body: $body,
+            status: $status,
+            headers: ['Content-Type' => 'text/html; charset=utf-8']
+        );
+    }
+
+    public static function text(string $body, int|HttpStatus $status = HttpStatus::OK): self
+    {
+        return new self(
+            body: $body,
+            status: $status,
+            headers: ['Content-Type' => 'text/plain; charset=utf-8']
+        );
+    }
+
+    public static function redirect(string $location, int|HttpStatus $status = HttpStatus::FOUND): self
+    {
+        $statusCode = $status instanceof HttpStatus ? $status->value : $status;
+        if (!in_array($statusCode, [301, 302, 303, 307, 308], true)) {
+            throw new InvalidArgumentException('Invalid HTTP redirect status code.');
+        }
+        if ($location === '' || preg_match('/[\x00-\x20\x7F]/', $location) === 1) {
+            throw new InvalidArgumentException('Invalid redirect location.');
+        }
+
+        return new self(
+            status: $status,
+            headers: ['Location' => $location]
+        );
+    }
+
+    public static function noContent(): self
+    {
+        return new self(
+            status: HttpStatus::NO_CONTENT
         );
     }
 
