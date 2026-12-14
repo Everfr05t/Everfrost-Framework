@@ -28,8 +28,12 @@ final class ResponseEmitter
 
         http_response_code($response->status());
 
-        if ($response->allowsBody($method)) {
-            echo $response->body();
+        if (!$response->allowsBody($method)) {
+            return;
+        }
+
+        foreach ($response->chunks() as $chunk) {
+            echo $chunk;
         }
     }
 }

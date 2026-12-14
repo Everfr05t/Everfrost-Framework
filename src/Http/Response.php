@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Everfrost\Framework\Http;
 
+use Closure;
 use Everfrost\Framework\Http\Cookie\Cookie;
 use InvalidArgumentException;
 use JsonException;
@@ -16,9 +17,14 @@ final readonly class Response
 
     /**
      * @param array<array-key, string|list<string>> $headers
+     * @param  (Closure():iterable<string>)|null $streamBody
      */
-    public function __construct(private string $body = '', int|HttpStatus $status = HttpStatus::OK, array $headers = [])
-    {
+    public function __construct(
+        private string $body = '',
+        int|HttpStatus $status = HttpStatus::OK,
+        array $headers = [],
+        private ?Closure $streamBody = null
+    ) {
         $statusCode = $status instanceof HttpStatus ? $status->value : $status;
         if (!HttpStatus::isValid($statusCode)) {
             throw new InvalidArgumentException('Invalid HTTP status code.');
@@ -114,12 +120,22 @@ final readonly class Response
 
     public function withHeader(string $name, string $value): self
     {
-        return new self($this->body, $this->status, $this->headers->with($name, $value)->allValues());
+        return new self(
+            body: $this->body,
+            status: $this->status,
+            headers: $this->headers->with($name, $value)->allValues(),
+            streamBody: $this->streamBody
+        );
     }
 
     public function withoutHeader(string $name): self
     {
-        return new self($this->body, $this->status, $this->headers->without($name)->allValues());
+        return new self(
+            body: $this->body,
+            status: $this->status,
+            headers: $this->headers->without($name)->allValues(),
+            streamBody: $this->streamBody
+        );
     }
 
     public function httpStatus(): ?HttpStatus
@@ -175,7 +191,12 @@ final readonly class Response
 
     public function withAddedHeader(string $name, string $value): self
     {
-        return new self($this->body, $this->status, $this->headers->withAdded($name, $value)->allValues());
+        return new self(
+            body: $this->body,
+            status: $this->status,
+            headers: $this->headers->withAdded($name, $value)->allValues(),
+            streamBody: $this->streamBody
+        );
     }
 
     public function withCookie(Cookie $cookie): self
@@ -194,11 +215,17 @@ final readonly class Response
 
     private function validate(): void
     {
-        if (!$this->allowsBody() && $this->body !== '') {
+        if ($this->isStreamed() && $this->body !== '') {
+            throw new InvalidArgumentException('A response cannot contain both a body and a stream');
+        }
+        if (!$this->allowsBody() && ($this->body !== '' || $this->isStreamed())) {
             throw new InvalidArgumentException('This HTTP status code does not allow a response body.');
         }
         if ($this->headers->has('Transfer-Encoding')) {
             throw new InvalidArgumentException('Transfer-Encoding must be managed by the HTTP server.');
+        }
+        if ($this->isStreamed() && $this->headers->has('Content-Length')) {
+            throw new InvalidArgumentException('Content-Length is not supported for streamed responses.');
         }
 
         $this->validateContentLength();
@@ -290,6 +317,86 @@ final readonly class Response
             body: $body,
             filename: $filename ?? basename($resolvedPath),
             contentType: $contentType
+        );
+    }
+
+    /**
+     * @param Closure(): iterable<string> $producer
+     * @param array<array-key, string|list<string>> $headers
+     */
+    public static function stream(
+        Closure $producer,
+        int|HttpStatus $status = HttpStatus::OK,
+        array $headers = ['Content-Type' => 'application/octet-stream']
+    ): self {
+        return new self(
+            status: $status,
+            headers: $headers,
+            streamBody: $producer
+        );
+    }
+
+    public function isStreamed(): bool
+    {
+        return $this->streamBody !== null;
+    }
+
+    /**
+     * @return iterable<string>
+     */
+    public function chunks(): iterable
+    {
+        if ($this->streamBody === null) {
+            return [$this->body];
+        }
+
+        return ($this->streamBody)();
+    }
+
+    public static function streamFile(
+        string $path,
+        ?string $filename = null,
+        string $contentType = 'application/octet-stream'
+    ): self {
+        self::validateBinaryContentType($contentType);
+
+        $resolvedPath = realpath($path);
+        if ($resolvedPath === false || !is_file($resolvedPath) || !is_readable($resolvedPath)) {
+            throw new RuntimeException('The requested file is not readable.');
+        }
+
+        return self::stream(
+            producer: static function () use ($resolvedPath): iterable {
+                $handle = @fopen($resolvedPath, 'rb');
+                if ($handle === false) {
+                    throw new RuntimeException('Unable to open the requested file.');
+                }
+
+                try {
+                    while (!feof($handle)) {
+                        $chunk = fread($handle, 65536);
+                        if ($chunk === false) {
+                            throw new RuntimeException('Unable to read the requested file.');
+                        }
+                        if ($chunk === '') {
+                            if (feof($handle)) {
+                                break;
+                            }
+                            throw new RuntimeException('Unable to continue reading the requested file.');
+                        }
+                        yield $chunk;
+                    }
+                } finally {
+                    fclose($handle);
+                }
+            },
+            headers: [
+                'Content-Type' => $contentType,
+                'Content-Disposition' => ContentDisposition::attachment(
+                    $filename ?? basename($resolvedPath)
+                ),
+                'X-Content-Type-Options' => 'nosniff'
+            ]
         );
     }
 }

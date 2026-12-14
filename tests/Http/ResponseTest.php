@@ -483,4 +483,126 @@ final class ResponseTest extends TestCase
 
         self::assertSame('9', $response->header('Content-Length'));
     }
+
+    public function testItCreatesStreamedResponses(): void
+    {
+        $response = Response::stream(
+            static function (): iterable {
+                yield 'First';
+                yield 'Second';
+                yield 'Third';
+            }
+        );
+
+        self::assertTrue($response->isStreamed());
+        self::assertSame('', $response->body());
+        self::assertSame(200, $response->status());
+        self::assertSame(
+            ['First', 'Second', 'Third'],
+            iterator_to_array($response->chunks(), false)
+        );
+        self::assertFalse($response->hasHeader('Content-Length'));
+    }
+
+    public function testItPreservesStreamsWhenChangingHeaders(): void
+    {
+        $response = Response::stream(
+            static function (): iterable {
+                yield 'Everfrost';
+            }
+        );
+
+        $modified = $response
+            ->withHeader('X-Test', 'value')
+            ->withAddedHeader('X-Test', 'second')
+            ->withCookie(new Cookie('language', 'fr-FR'))
+            ->withoutHeader('X-Test');
+
+        self::assertTrue($modified->isStreamed());
+        self::assertTrue($modified->hasHeader('Set-Cookie'));
+        self::assertFalse($modified->hasHeader('X-Test'));
+        self::assertSame(['Everfrost'], iterator_to_array($modified->chunks(), false));
+    }
+
+    #[DataProvider('bodyForbiddenStatusProvider')]
+    public function testItRejectsForbiddenResponseStreams(int $status): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Response::stream(
+            producer: static function (): iterable {
+                yield 'Everfrost';
+            },
+            status: $status
+        );
+    }
+
+    public function testItRejectsContentLengthForStreams(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Response::stream(
+            producer: static function (): iterable {
+                yield 'Everfrost';
+            },
+            headers: [
+                'Content-Length' => '9',
+            ]
+        );
+    }
+
+    public function testItRejectsMixedResponseBodies(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Response(
+            body: 'Everfrost',
+            streamBody: static function (): iterable {
+                yield 'Framework';
+            }
+        );
+    }
+
+    public function testItStreamsLocalFiles(): void
+    {
+        $response = Response::streamFile(
+            path: __FILE__,
+            filename: 'source.txt',
+            contentType: 'text/plain'
+        );
+
+        self::assertTrue($response->isStreamed());
+        self::assertSame(
+            file_get_contents(__FILE__),
+            implode('', iterator_to_array($response->chunks(), false))
+        );
+        self::assertSame('text/plain', $response->header('Content-Type'));
+        self::assertSame(
+            'attachment; filename="source.txt"; filename*=UTF-8\'\'source.txt',
+            $response->header('Content-Disposition')
+        );
+    }
+
+    public function testItRejectsMissingStreamFiles(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        Response::streamFile(__FILE__ . '/missing-file.txt');
+    }
+
+    public function testItSupportsHeadWithoutProducingStream(): void
+    {
+        $response = Response::stream(
+            static function (): iterable {
+                throw new RuntimeException(
+                    'The producer must not be executed.'
+                );
+            }
+        );
+
+        $response->validateForEmission('HEAD');
+
+        self::assertFalse($response->allowsBody('HEAD'));
+        self::assertTrue($response->isStreamed());
+    }
 }
