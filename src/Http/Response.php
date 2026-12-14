@@ -7,6 +7,7 @@ namespace Everfrost\Framework\Http;
 use Everfrost\Framework\Http\Cookie\Cookie;
 use InvalidArgumentException;
 use JsonException;
+use RuntimeException;
 
 final readonly class Response
 {
@@ -237,5 +238,58 @@ final readonly class Response
         if ($expected !== $actual) {
             throw new InvalidArgumentException('Content-Length does not match the response body size.');
         }
+    }
+
+    public static function binary(string $body, string $contentType = 'application/octet-stream', int|HttpStatus $status = HttpStatus::OK): self
+    {
+        self::validateBinaryContentType($contentType);
+
+        return new self(
+            body: $body,
+            status: $status,
+            headers: [
+                'Content-Type' => $contentType,
+                'Content-Length' => (string) strlen($body),
+                'X-Content-Type-Options' => 'nosniff'
+            ]
+        );
+    }
+
+    private static function validateBinaryContentType(string $contentType): void
+    {
+        if (preg_match('~\A[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\z~', $contentType) !== 1) {
+            throw new InvalidArgumentException('Invalid binary content type.');
+        }
+    }
+
+    public static function download(string $body, string $filename, string $contentType = 'application/octet-stream'): self
+    {
+        return self::binary($body, $contentType)->withHeader('Content-Disposition', ContentDisposition::attachment($filename));
+    }
+
+    public static function downloadFile(string $path, ?string $filename = null, string $contentType = 'application/octet-stream', int $maxBytes = 8388608): self
+    {
+        if ($maxBytes <= 0 || $maxBytes === PHP_INT_MAX) {
+            throw new InvalidArgumentException('Invalid maximum file size.');
+        }
+
+        $resolvedPath = realpath($path);
+        if ($resolvedPath === false || !is_file($resolvedPath) || !is_readable($resolvedPath)) {
+            throw new RuntimeException('The requested file is not readable.');
+        }
+
+        $body = @file_get_contents($resolvedPath, false, null, 0, $maxBytes + 1);
+        if ($body === false) {
+            throw new RuntimeException('Unable to read requested file.');
+        }
+        if (strlen($body) > $maxBytes) {
+            throw new RuntimeException('The file exceeds the maximum download size.');
+        }
+
+        return self::download(
+            body: $body,
+            filename: $filename ?? basename($resolvedPath),
+            contentType: $contentType
+        );
     }
 }

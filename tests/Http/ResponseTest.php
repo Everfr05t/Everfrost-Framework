@@ -10,6 +10,7 @@ use Everfrost\Framework\Http\Response;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class ResponseTest extends TestCase
 {
@@ -364,5 +365,122 @@ final class ResponseTest extends TestCase
         $response->validateForEmission('GET');
 
         self::assertSame('2', $response->header('Content-Length'));
+    }
+
+    public function testItCreatesBinaryResponses(): void
+    {
+        $body = "\x00\x01\xFF";
+        $response = Response::binary($body);
+
+        self::assertSame($body, $response->body());
+        self::assertSame(200, $response->status());
+        self::assertSame('application/octet-stream', $response->header('Content-Type'));
+        self::assertSame('3', $response->header('Content-Length'));
+        self::assertSame('nosniff', $response->header('X-Content-Type-Options'));
+
+        $response->validateForEmission('GET');
+    }
+
+    public function testBinaryAcceptsCustomContentTypesAndStatuses(): void
+    {
+        $response = Response::binary(
+            body: 'PDF content',
+            contentType: 'application/pdf',
+            status: HttpStatus::CREATED
+        );
+
+        self::assertSame(201, $response->status());
+        self::assertSame('application/pdf', $response->header('Content-Type'));
+    }
+
+    public function testItRejectsInvalidBinaryContentTypes(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Response::binary(
+            body: 'example',
+            contentType: 'invalid'
+        );
+    }
+
+    public function testItCreatesDownloadResponses(): void
+    {
+        $response = Response::download(
+            body: 'PDF content',
+            filename: 'document.pdf',
+            contentType: 'application/pdf'
+        );
+
+        self::assertSame('PDF content', $response->body());
+        self::assertSame('application/pdf', $response->header('Content-Type'));
+        self::assertSame(
+            'attachment; filename="document.pdf"; filename*=UTF-8\'\'document.pdf',
+            $response->header('Content-Disposition')
+        );
+        self::assertSame('11', $response->header('Content-Length'));
+    }
+
+    public function testItSupportsEmptyDownloads(): void
+    {
+        $response = Response::download(
+            body: '',
+            filename: 'empty.txt',
+            contentType: 'text/plain'
+        );
+
+        self::assertSame('', $response->body());
+        self::assertSame('0', $response->header('Content-Length'));
+
+        $response->validateForEmission('GET');
+    }
+
+    public function testItCreatesDownloadsFromLocalFiles(): void
+    {
+        $response = Response::downloadFile(
+            path: __FILE__,
+            filename: 'source.txt',
+            contentType: 'text/plain'
+        );
+
+        self::assertSame(file_get_contents(__FILE__), $response->body());
+        self::assertSame((string) strlen($response->body()), $response->header('Content-Length'));
+        self::assertSame(
+            'attachment; filename="source.txt"; filename*=UTF-8\'\'source.txt',
+            $response->header('Content-Disposition')
+        );
+    }
+
+    public function testItRejectsMissingDownloadFiles(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        Response::downloadFile(__FILE__ . '/missing-file.txt');
+    }
+
+    public function testItRejectsOversizedDownloadFiles(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        $this->expectExceptionMessageIs('The file exceeds the maximum download size.');
+
+        Response::downloadFile(
+            path: __FILE__,
+            maxBytes: 1
+        );
+    }
+
+    public function testDownloadSupportsHeadRequests(): void
+    {
+        $response = Response::download(
+            body: 'Everfrost',
+            filename: 'example.txt',
+            contentType: 'text/plain'
+        );
+
+        $response->validateForEmission('HEAD');
+
+        self::assertFalse($response->allowsBody('HEAD'));
+
+        self::assertSame('9', $response->header('Content-Length'));
     }
 }
