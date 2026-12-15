@@ -18,6 +18,8 @@ final readonly class Route
     /** @var list<MiddlewareInterface> */
     private array $middlewares;
 
+    private RoutePattern $pattern;
+
     /**
      * @param Closure(Request): Response $handler
      * @param list<MiddlewareInterface> $middlewares
@@ -28,6 +30,8 @@ final readonly class Route
         $this->middlewares = $middlewares;
 
         $this->validate();
+
+        $this->pattern = new RoutePattern($this->path);
     }
 
     public function method(): string
@@ -61,9 +65,31 @@ final readonly class Route
         return $this->middlewares;
     }
 
+    public function isDynamic(): bool
+    {
+        return $this->pattern->isDynamic();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function parameterNames(): array
+    {
+        return $this->pattern->parameterNames();
+    }
+
+    /**
+     * @return array<string, string>|null
+     */
+    public function matchParameters(string $path): ?array
+    {
+        return $this->pattern->match($path);
+    }
+
     public function matches(string|HttpMethod $method, string $path): bool
     {
-        return $this->method() === self::normalizeMethod($method) && $this->path() === $path;
+        return $this->method() === self::normalizeMethod($method)
+            && $this->pattern->match($path) !== null;
     }
 
     private static function normalizeMethod(string|HttpMethod $method): string
