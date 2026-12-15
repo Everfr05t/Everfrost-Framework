@@ -16,6 +16,12 @@ Everfrost Framework is a modular and lightweight PHP framework designed to provi
 - PHP 8.4+
 - Composer
 
+## Documentation
+
+### Modules
+
+- [HTTP](docs/modules/http.md)
+
 ## Development
 
 ```bash
