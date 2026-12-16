@@ -159,4 +159,136 @@ final class RoutePatternTest extends TestCase
             'partial-segment' => ['/projects/id-{id}'],
         ];
     }
+
+    public function testItAppliesParameterConstraints(): void
+    {
+        $pattern = new RoutePattern('/projects/{id}', ['id' => '[0-9]+']);
+
+        self::assertSame(['id' => '[0-9]+'], $pattern->constraints());
+        self::assertSame(['id' => '42'], $pattern->match('/projects/42'));
+        self::assertNull($pattern->match('/projects/abc'));
+        self::assertNull($pattern->match('/projects/42abc'));
+    }
+
+    public function testItAppliesMultipleConstraints(): void
+    {
+        $pattern = new RoutePattern(
+            '/archive/{year}/{month}',
+            [
+                'year' => '[0-9]{4}',
+                'month' => '0[1-9]|1[0-2]',
+            ]
+        );
+
+        self::assertSame(
+            [
+                'year' => '2026',
+                'month' => '12',
+            ],
+            $pattern->match('/archive/2026/12')
+        );
+        self::assertNull($pattern->match('/archive/2026/13'));
+        self::assertNull($pattern->match('/archive/26/12'));
+    }
+
+    public function testItSupportsCapturingGroupsInConstraints(): void
+    {
+        $pattern = new RoutePattern(
+            '/{language}/{id}',
+            [
+                'language' => '(fr|en)',
+                'id' => '[0-9]+',
+            ]
+        );
+
+        self::assertSame(
+            [
+                'language' => 'fr',
+                'id' => '42',
+            ],
+            $pattern->match('/fr/42')
+        );
+        self::assertNull($pattern->match('/de/42'));
+    }
+
+    public function testItSupportsOptionalParameters(): void
+    {
+        $pattern = new RoutePattern('/projects/{id?}');
+
+        self::assertTrue($pattern->isOptional('id'));
+        self::assertFalse($pattern->isOptional('name'));
+        self::assertSame(['id'], $pattern->optionalParameterNames());
+        self::assertSame([], $pattern->match('/projects'));
+        self::assertSame(['id' => '42'], $pattern->match('/projects/42'));
+        self::assertNull($pattern->match('/projects/'));
+    }
+
+    public function testItSupportsMultipleOptionalParameters(): void
+    {
+        $pattern = new RoutePattern('/archive/{year?}/{month?}');
+
+        self::assertSame([], $pattern->match('/archive'));
+        self::assertSame(['year' => '2026'], $pattern->match('/archive/2026'));
+        self::assertSame(
+            [
+                'year' => '2026',
+                'month' => '12',
+            ],
+            $pattern->match('/archive/2026/12')
+        );
+        self::assertNull($pattern->match('/archive/2026/12/15'));
+    }
+
+    public function testItSupportsOptionalRootParameters(): void
+    {
+        $pattern = new RoutePattern('/{language?}');
+
+        self::assertSame([], $pattern->match('/'));
+        self::assertSame(['language' => 'fr'], $pattern->match('/fr'));
+    }
+
+    public function testItConstrainsOptionalParameters(): void
+    {
+        $pattern = new RoutePattern('/projects/{id?}', ['id' => '[0-9]+']);
+
+        self::assertSame([], $pattern->match('/projects'));
+        self::assertSame(['id' => '42'], $pattern->match('/projects/42'));
+        self::assertNull($pattern->match('/projects/abc'));
+    }
+
+    public function testItRejectsUnknownConstraints(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Unknown route parameter: name');
+
+        new RoutePattern('/projects/{id}', ['name' => '[a-z]+']);
+    }
+
+    public function testItRejectsInvalidConstraints(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Invalid route constraint: id');
+
+        new RoutePattern('/projects/{id}', ['id' => '[0-9']);
+    }
+
+    #[DataProvider('invalidOptionalPatternProvider')]
+    public function testItRejectsInvalidOptionalPositions(string $path): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Required segments cannot follow optional parameters.');
+
+        new RoutePattern($path);
+    }
+
+    /**
+     * @return array<string, array{string}>
+    */
+    public static function invalidOptionalPatternProvider(): array
+    {
+        return [
+            'static-segment' => ['/projects/{id?}/edit'],
+            'required-parameter' => ['/archive/{year?}/{month}'],
+        ];
+    }
 }

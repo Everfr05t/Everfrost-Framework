@@ -23,15 +23,16 @@ final readonly class Route
     /**
      * @param Closure(Request): Response $handler
      * @param list<MiddlewareInterface> $middlewares
+     * @param array<string, string> $constraints
      */
-    public function __construct(string|HttpMethod $method, private string $path, private Closure $handler, array $middlewares = [])
+    public function __construct(string|HttpMethod $method, private string $path, private Closure $handler, array $middlewares = [], array $constraints = [])
     {
         $this->method = self::normalizeMethod($method);
         $this->middlewares = $middlewares;
 
         $this->validate();
 
-        $this->pattern = new RoutePattern($this->path);
+        $this->pattern = new RoutePattern($this->path, $constraints);
     }
 
     public function method(): string
@@ -102,10 +103,26 @@ final readonly class Route
         if (preg_match('/\A[!#$%&\'*+.^_`|~0-9A-Za-z-]+\z/', $this->method) !== 1) {
             throw new InvalidArgumentException('Invalid route HTTP method.');
         }
-        if (!str_starts_with($this->path, '/') || str_contains($this->path, '?')
-            || str_contains($this->path, '#') || str_contains($this->path, '\\')
-            || preg_match('/[\x00-\x20\x7F]/', $this->path) === 1) {
-            throw new InvalidArgumentException('Invalid route path.');
-        }
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    public function constraints(): array
+    {
+        return $this->pattern->constraints();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function optionalParameterNames(): array
+    {
+        return $this->pattern->optionalParameterNames();
+    }
+
+    public function isOptional(string $name): bool
+    {
+        return $this->pattern->isOptional($name);
     }
 }

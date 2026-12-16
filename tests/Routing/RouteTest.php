@@ -188,4 +188,23 @@ final class RouteTest extends TestCase
 
         self::assertSame('/projects/{id}', $route->path());
     }
+
+    public function testItSupportsConstrainedOptionalRoutes(): void
+    {
+        $route = new Route(
+            HttpMethod::GET,
+            '/projects/{id?}',
+            static fn (Request $request): Response => Response::text('OK'),
+            constraints: [
+                'id' => '[0-9]+',
+            ]
+        );
+
+        self::assertTrue($route->isOptional('id'));
+        self::assertSame(['id'], $route->optionalParameterNames());
+        self::assertSame(['id' => '[0-9]+'], $route->constraints());
+        self::assertTrue($route->matches(HttpMethod::GET, '/projects'));
+        self::assertTrue($route->matches(HttpMethod::GET, '/projects/42'));
+        self::assertFalse($route->matches(HttpMethod::GET, '/projects/abc'));
+    }
 }

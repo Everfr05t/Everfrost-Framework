@@ -8,28 +8,61 @@ use InvalidArgumentException;
 
 final readonly class RoutePattern
 {
-    private string $regex;
-
     /** @var list<string> */
     private array $parameterNames;
 
-    public function __construct(private string $path)
+    /** @var list<string> */
+    private array $optionalParameterNames;
+
+    /**
+     * @var list<array{
+     *      literal: string,
+     *      name: string|null,
+     *      optional: bool
+     * }>
+     */
+    private array $segments;
+
+    /** @var array<string, string> */
+    private array $compiledConstraints;
+
+    /**
+     * @param array<string, string> $constraints
+     */
+    public function __construct(private string $path, private array $constraints = [])
     {
-        $segments = explode('/', $path);
+        $this->validatePath();
 
-        $patterns = [];
+        $segments = [];
         $parameterNames = [];
+        $optionalParameterNames = [];
+        $optionalFound = false;
 
-        foreach ($segments as $segment) {
-            if (preg_match('~\A[{]([A-Za-z_][A-Za-z0-9_]*)[}]\z~', $segment, $matches) === 1) {
+        foreach (self::splitPath($path) as $segment) {
+            if (preg_match('~\A[{]([A-Za-z_][A-Za-z0-9_]*)([?]?)[}]\z~', $segment, $matches) === 1) {
                 $name = $matches[1];
+                $optional = $matches[2] === '?';
 
                 if (in_array($name, $parameterNames, true)) {
                     throw new InvalidArgumentException('Duplicate route parameter: ' . $name);
                 }
 
+                if ($optionalFound && !$optional) {
+                    throw new InvalidArgumentException('Required segments cannot follow optional parameters.');
+                }
+
                 $parameterNames[] = $name;
-                $patterns[] = '([^/]+)';
+
+                if ($optional) {
+                    $optionalFound = true;
+                    $optionalParameterNames[] = $name;
+                }
+
+                $segments[] = [
+                    'literal' => '',
+                    'name' => $name,
+                    'optional' => $optional,
+                ];
 
                 continue;
             }
@@ -37,12 +70,22 @@ final readonly class RoutePattern
             if (str_contains($segment, '{') || str_contains($segment, '}')) {
                 throw new InvalidArgumentException('Invalid route parameter syntax.');
             }
+            if ($optionalFound) {
+                throw new InvalidArgumentException('Required segments cannot follow optional parameters.');
+            }
 
-            $patterns[] = preg_quote($segment, '~');
+            $segments[] = [
+                'literal' => $segment,
+                'name' => null,
+                'optional' => false,
+            ];
         }
 
+        $this->segments = $segments;
         $this->parameterNames = $parameterNames;
-        $this->regex = '~\A' . implode('/', $patterns) . '\z~';
+        $this->optionalParameterNames = $optionalParameterNames;
+
+        $this->compiledConstraints = $this->compileConstraints();
     }
 
     public function path(): string
@@ -58,9 +101,30 @@ final readonly class RoutePattern
         return $this->parameterNames;
     }
 
+    /**
+     * @return list<string>
+     */
+    public function optionalParameterNames(): array
+    {
+        return $this->optionalParameterNames;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function constraints(): array
+    {
+        return $this->constraints;
+    }
+
     public function isDynamic(): bool
     {
         return $this->parameterNames !== [];
+    }
+
+    public function isOptional(string $name): bool
+    {
+        return in_array($name, $this->optionalParameterNames, true);
     }
 
     /**
@@ -71,16 +135,96 @@ final readonly class RoutePattern
         if (!$this->isDynamic()) {
             return $this->path === $path ? [] : null;
         }
-        if (preg_match($this->regex, $path, $matches) !== 1) {
+        if (!str_starts_with($path, '/')) {
             return null;
         }
 
+        $values = self::splitPath($path);
         $parameters = [];
 
-        foreach ($this->parameterNames as $index => $name) {
-            $parameters[$name] = $matches[$index + 1];
+        if (count($values) > count($this->segments)) {
+            return null;
+        }
+
+        foreach ($this->segments as $index => $segment) {
+            if (!isset($values[$index])) {
+                if ($segment['optional']) {
+                    continue;
+                }
+
+                return null;
+            }
+
+            $value = $values[$index];
+            $name = $segment['name'];
+
+            if ($name === null) {
+                if ($segment['literal'] !== $value) {
+                    return null;
+                }
+
+                continue;
+            }
+
+            if ($value === '') {
+                return null;
+            }
+
+            if (isset($this->compiledConstraints[$name])
+                && preg_match($this->compiledConstraints[$name], $value) !== 1) {
+                return null;
+            }
+
+            $parameters[$name] = $value;
         }
 
         return $parameters;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function splitPath(string $path): array
+    {
+        if ($path === '/') {
+            return [];
+        }
+
+        return explode('/', substr($path, 1));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function compileConstraints(): array
+    {
+        $compiled = [];
+
+        foreach ($this->constraints as $name => $constraint) {
+            if (!in_array($name, $this->parameterNames, true)) {
+                throw new InvalidArgumentException('Unknown route parameter: ' . $name);
+            }
+            if ($constraint === '' || str_contains($constraint, '~')) {
+                throw new InvalidArgumentException('Invalid route constraint: ' . $name);
+            }
+
+            $regex = '~\A(?:' . $constraint . ')\z~';
+            if (@preg_match($regex, '') === false) {
+                throw new InvalidArgumentException('Invalid route constraint: ' . $name);
+            }
+
+            $compiled[$name] = $regex;
+        }
+
+        return $compiled;
+    }
+
+    private function validatePath(): void
+    {
+        $path = preg_replace('~(?<=/)[{][A-Za-z_][A-Za-z0-9_]*[?][}](?=/|\z)~', '', $this->path) ?? $this->path;
+        if (!str_starts_with($this->path, '/') || str_contains($path, '?') || str_contains($path, '#') || str_contains($path, '\\')
+                || preg_match('/[\x00-\x20\x7F]/', $path) === 1) {
+            throw new InvalidArgumentException('Invalid route path.');
+        }
     }
 }
