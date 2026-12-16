@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Everfrost\Framework\Routing;
 
 use Everfrost\Framework\Http\Request;
+use Everfrost\Framework\Routing\Exception\MethodNotAllowedException;
+use Everfrost\Framework\Routing\Exception\RouteNotFoundException;
 
 final class Router
 {
@@ -39,5 +41,41 @@ final class Router
         }
 
         return null;
+    }
+
+    public function resolveOrFail(Request $request): RouteMatch
+    {
+        $match = $this->resolve($request);
+        if ($match !== null) {
+            return $match;
+        }
+
+        $allowedMethods = $this->allowedMethods($request->path());
+        if ($allowedMethods !== []) {
+            throw new MethodNotAllowedException($allowedMethods);
+        }
+
+        throw new RouteNotFoundException();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function allowedMethods(string $path): array
+    {
+        $methods = [];
+
+        foreach ($this->routes as $route) {
+            if ($route->matchParameters($path) === null) {
+                continue;
+            }
+
+            $methods[] = $route->method();
+        }
+
+        $methods = array_unique($methods);
+        sort($methods, SORT_STRING);
+
+        return $methods;
     }
 }

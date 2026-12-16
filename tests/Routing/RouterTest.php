@@ -6,6 +6,8 @@ namespace Everfrost\Framework\Tests\Routing;
 
 use Everfrost\Framework\Http\Request;
 use Everfrost\Framework\Http\Response;
+use Everfrost\Framework\Routing\Exception\MethodNotAllowedException;
+use Everfrost\Framework\Routing\Exception\RouteNotFoundException;
 use Everfrost\Framework\Routing\Route;
 use Everfrost\Framework\Routing\Router;
 use PHPUnit\Framework\TestCase;
@@ -173,5 +175,129 @@ final class RouterTest extends TestCase
         self::assertNotNull($match);
         self::assertSame($first, $match->route());
         self::assertSame('new', $match->parameter('id'));
+    }
+
+    public function testItResolvesOrFailsSuccessfully(): void
+    {
+        $router = new Router();
+
+        $route = new Route(
+            'GET',
+            '/projects/{id}',
+            static fn (Request $request): Response => Response::text('OK')
+        );
+
+        $router->add($route);
+
+        $match = $router->resolveOrFail(new Request('GET', '/projects/42'));
+
+        self::assertSame($route, $match->route());
+        self::assertSame('42', $match->parameter('id'));
+    }
+
+    public function testItThrowsWhenNoRouteExists(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $this->expectException(RouteNotFoundException::class);
+        $this->expectExceptionMessageIs('Route not found.');
+
+        $router->resolveOrFail(new Request('GET', '/unknown'));
+    }
+
+    public function testItThrowsWhenMethodIsNotAllowed(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+        $router->add(
+            new Route(
+                'POST',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $request = new Request('PUT', '/projects');
+
+        self::assertNull($router->resolve($request));
+        self::assertNull($router->match($request));
+
+        try {
+            $router->resolveOrFail($request);
+
+            self::fail('Expected MethodNotAllowedException.');
+        } catch (MethodNotAllowedException $exception) {
+            self::assertSame('Method not allowed.', $exception->getMessage());
+            self::assertSame(['GET', 'POST'], $exception->allowedMethods());
+            self::assertSame('GET, POST', $exception->allowHeader());
+        }
+    }
+
+    public function testItReturnsUniqueAllowedMethods(): void
+    {
+        $router = new Router();
+
+        $handler = static fn (Request $request): Response => Response::text('OK');
+        $router->add(new Route('POST', '/projects/new', $handler));
+        $router->add(new Route('GET', '/projects/{id}', $handler));
+        $router->add(new Route('GET', '/projects/new', $handler));
+
+        self::assertSame(['GET', 'POST'], $router->allowedMethods('/projects/new'));
+        self::assertSame(['GET'], $router->allowedMethods('/projects/42'));
+        self::assertSame([], $router->allowedMethods('/unknown'));
+    }
+
+    public function testItRespectsConstraintsWhenResolvingErrors(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects/{id}',
+                static fn (Request $request): Response => Response::text('OK'),
+                constraints: [
+                    'id' => '[0-9]+',
+                ]
+            )
+        );
+
+        self::assertSame(['GET'], $router->allowedMethods('/projects/42'));
+        self::assertSame([], $router->allowedMethods('/projects/abc'));
+
+        $this->expectException(RouteNotFoundException::class);
+
+        $router->resolveOrFail(new Request('POST', '/projects/abc'));
+    }
+
+    public function testItFindsAllowedMethodsForOptionalPaths(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/archive/{year?}',
+                static fn (Request $request): Response => Response::text('OK'),
+                constraints: [
+                    'year' => '[0-9]{4}',
+                ]
+            )
+        );
+
+        self::assertSame(['GET'], $router->allowedMethods('/archive'));
+        self::assertSame(['GET'], $router->allowedMethods('/archive/2026'));
+        self::assertSame([], $router->allowedMethods('/archive/invalid'));
     }
 }
