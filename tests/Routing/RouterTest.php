@@ -241,8 +241,8 @@ final class RouterTest extends TestCase
             self::fail('Expected MethodNotAllowedException.');
         } catch (MethodNotAllowedException $exception) {
             self::assertSame('Method not allowed.', $exception->getMessage());
-            self::assertSame(['GET', 'POST'], $exception->allowedMethods());
-            self::assertSame('GET, POST', $exception->allowHeader());
+            self::assertSame(['GET', 'HEAD', 'OPTIONS', 'POST'], $exception->allowedMethods());
+            self::assertSame('GET, HEAD, OPTIONS, POST', $exception->allowHeader());
         }
     }
 
@@ -255,8 +255,8 @@ final class RouterTest extends TestCase
         $router->add(new Route('GET', '/projects/{id}', $handler));
         $router->add(new Route('GET', '/projects/new', $handler));
 
-        self::assertSame(['GET', 'POST'], $router->allowedMethods('/projects/new'));
-        self::assertSame(['GET'], $router->allowedMethods('/projects/42'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS', 'POST'], $router->allowedMethods('/projects/new'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/projects/42'));
         self::assertSame([], $router->allowedMethods('/unknown'));
     }
 
@@ -274,7 +274,7 @@ final class RouterTest extends TestCase
             )
         );
 
-        self::assertSame(['GET'], $router->allowedMethods('/projects/42'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/projects/42'));
         self::assertSame([], $router->allowedMethods('/projects/abc'));
 
         $this->expectException(RouteNotFoundException::class);
@@ -296,8 +296,182 @@ final class RouterTest extends TestCase
             )
         );
 
-        self::assertSame(['GET'], $router->allowedMethods('/archive'));
-        self::assertSame(['GET'], $router->allowedMethods('/archive/2026'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/archive'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/archive/2026'));
         self::assertSame([], $router->allowedMethods('/archive/invalid'));
+    }
+
+    public function testItFallsBackToGetForHeadRequests(): void
+    {
+        $router = new Router();
+
+        $route = new Route(
+            'GET',
+            '/projects/{id}',
+            static fn (Request $request): Response => Response::text('OK')
+        );
+
+        $router->add($route);
+
+        $request = new Request('HEAD', '/projects/42');
+        $match = $router->resolveOrFail($request);
+
+        self::assertSame($route, $match->route());
+        self::assertSame('42', $match->parameter('id'));
+        self::assertSame('HEAD', $request->method());
+
+        $response = ($match->route()->handler())($match->applyTo($request));
+
+        self::assertFalse($response->allowsBody($request->method()));
+    }
+
+    public function testItPrefersExplicitHeadRoutes(): void
+    {
+        $router = new Router();
+
+        $get = new Route(
+            'GET',
+            '/projects',
+            static fn (Request $request): Response => Response::text('GET')
+        );
+        $head = new Route(
+            'HEAD',
+            '/projects',
+            static fn (Request $request): Response => Response::text('HEAD')
+        );
+
+        $router->add($get);
+        $router->add($head);
+
+        $match = $router->resolveOrFail(new Request('HEAD', '/projects'));
+
+        self::assertSame($head, $match->route());
+    }
+
+    public function testItDoesNotFallbackToPostForHeadRequests(): void
+    {
+        $router = new Router();
+
+        $router->add(
+            new Route(
+                'POST',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $request = new Request('HEAD', '/projects');
+
+        self::assertNull($router->resolve($request));
+        self::assertSame(['OPTIONS', 'POST'], $router->allowedMethods('/projects'));
+
+        $this->expectException(MethodNotAllowedException::class);
+
+        $router->resolveOrFail($request);
+    }
+
+    public function testItResolvesAutomaticOptions(): void
+    {
+        $router = new Router();
+
+        $handler = static fn (Request $request): Response => Response::text('OK');
+
+        $router->add(new Route('GET', '/projects', $handler));
+        $router->add(new Route('POST', '/projects', $handler));
+
+        $request = new Request('OPTIONS', '/projects');
+
+        $match = $router->resolveOrFail($request);
+
+        self::assertSame('OPTIONS', $match->route()->method());
+
+        $response = ($match->route()->handler())($match->applyTo($request));
+
+        self::assertSame(204, $response->status());
+        self::assertSame('', $response->body());
+
+        self::assertSame('GET, HEAD, OPTIONS, POST', $response->header('Allow'));
+    }
+
+    public function testItPrefersExplicitOptionsRoutes(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $options = new Route(
+            'OPTIONS',
+            '/projects',
+            static fn (Request $request): Response => Response::text('Custom')
+        );
+
+        $router->add($options);
+
+        $match = $router->resolveOrFail(new Request('OPTIONS', '/projects'));
+
+        self::assertSame($options, $match->route());
+    }
+
+    public function testItRejectsOptionsForUnknownPaths(): void
+    {
+        $router = new Router();
+
+        $router->add(
+            new Route(
+                'GET',
+                '/projects',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $request = new Request('OPTIONS', '/unknown');
+
+        self::assertNull($router->resolve($request));
+
+        $this->expectException(
+            RouteNotFoundException::class
+        );
+
+        $router->resolveOrFail($request);
+    }
+
+    public function testItRespectsConstraintsForAutomaticMethods(): void
+    {
+        $router = new Router();
+
+        $router->add(
+            new Route(
+                'GET',
+                '/projects/{id}',
+                static fn (Request $request): Response => Response::text('OK'),
+                constraints: [
+                    'id' => '[0-9]+',
+                ]
+            )
+        );
+
+        $match = $router->resolveOrFail(new Request('OPTIONS', '/projects/42'));
+
+        self::assertSame('42', $match->parameter('id'));
+        self::assertNull($router->resolve(new Request('HEAD', '/projects/abc')));
+        self::assertNull($router->resolve(new Request('OPTIONS', '/projects/abc')));
+    }
+
+    public function testItDoesNotDuplicateAutomaticMethods(): void
+    {
+        $router = new Router();
+
+        $handler = static fn (Request $request): Response => Response::text('OK');
+
+        $router->add(new Route('GET', '/projects', $handler));
+        $router->add(new Route('HEAD', '/projects', $handler));
+        $router->add(new Route('OPTIONS', '/projects', $handler));
+
+        self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/projects'));
     }
 }
