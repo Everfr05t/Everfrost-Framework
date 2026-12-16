@@ -20,11 +20,24 @@ final class Router
 
     public function match(Request $request): ?Route
     {
+        return $this->resolve($request)?->route();
+    }
+
+    public function resolve(Request $request): ?RouteMatch
+    {
         foreach ($this->routes as $route) {
-            if ($route->matches($request->method(), $request->path())) {
-                return $route;
+            if ($route->method() !== $request->method()) {
+                continue;
             }
+
+            $parameters = $route->matchParameters($request->path());
+            if ($parameters === null) {
+                continue;
+            }
+
+            return new RouteMatch($route, $parameters);
         }
+
         return null;
     }
 }

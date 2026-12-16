@@ -62,4 +62,116 @@ final class RouterTest extends TestCase
 
         self::assertSame($route, $router->match($request));
     }
+
+    public function testItResolvesStaticRoutes(): void
+    {
+        $router = new Router();
+
+        $route = new Route(
+            'GET',
+            '/status',
+            static fn (Request $request): Response => Response::text('OK')
+        );
+
+        $router->add($route);
+
+        $match = $router->resolve(new Request('GET', '/status'));
+
+        self::assertNotNull($match);
+        self::assertSame($route, $match->route());
+        self::assertSame([], $match->parameters());
+    }
+
+    public function testItResolvesDynamicRoutesWithParameters(): void
+    {
+        $router = new Router();
+
+        $route = new Route(
+            'GET',
+            '/clients/{clientId}/projects/{projectId}',
+            static fn (Request $request): Response => Response::text('OK')
+        );
+
+        $router->add($route);
+
+        $match = $router->resolve(
+            new Request('GET', '/clients/15/projects/42')
+        );
+
+        self::assertNotNull($match);
+        self::assertSame($route, $match->route());
+        self::assertSame(
+            [
+                'clientId' => '15',
+                'projectId' => '42',
+            ],
+            $match->parameters()
+        );
+    }
+
+    public function testItResolvesOptionalParameters(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects/{id?}',
+                static fn (Request $request): Response => Response::text('OK')
+            )
+        );
+
+        $match = $router->resolve(new Request('GET', '/projects'));
+
+        self::assertNotNull($match);
+        self::assertSame([], $match->parameters());
+
+        $match = $router->resolve(new Request('GET', '/projects/42'));
+
+        self::assertNotNull($match);
+        self::assertSame('42', $match->parameter('id'));
+    }
+
+    public function testItReturnsNullWhenResolutionFails(): void
+    {
+        $router = new Router();
+        $router->add(
+            new Route(
+                'GET',
+                '/projects/{id}',
+                static fn (Request $request): Response => Response::text('OK'),
+                constraints: [
+                    'id' => '[0-9]+',
+                ]
+            )
+        );
+
+        self::assertNull($router->resolve(new Request('GET', '/projects/abc')));
+        self::assertNull($router->resolve(new Request('POST', '/projects/42')));
+        self::assertNull($router->resolve(new Request('GET', '/clients/42')));
+    }
+
+    public function testItPreservesRegistrationOrder(): void
+    {
+        $router = new Router();
+
+        $first = new Route(
+            'GET',
+            '/projects/{id}',
+            static fn (Request $request): Response => Response::text('First')
+        );
+        $second = new Route(
+            'GET',
+            '/projects/new',
+            static fn (Request $request): Response => Response::text('Second')
+        );
+
+        $router->add($first);
+        $router->add($second);
+
+        $match = $router->resolve(new Request('GET', '/projects/new'));
+
+        self::assertNotNull($match);
+        self::assertSame($first, $match->route());
+        self::assertSame('new', $match->parameter('id'));
+    }
 }
