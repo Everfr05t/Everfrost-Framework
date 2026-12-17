@@ -9,15 +9,46 @@ use Everfrost\Framework\Http\Request;
 use Everfrost\Framework\Http\Response;
 use Everfrost\Framework\Routing\Exception\MethodNotAllowedException;
 use Everfrost\Framework\Routing\Exception\RouteNotFoundException;
+use InvalidArgumentException;
 
 final class Router
 {
     /** @var list<Route> */
     private array $routes = [];
 
+    /** @var array<string, Route> */
+    private array $namedRoutes = [];
+
     public function add(Route $route): void
     {
+        $name = $route->name();
+        if ($name !== null) {
+            if (isset($this->namedRoutes[$name])) {
+                throw new InvalidArgumentException('Duplicate route name: ' . $name);
+            }
+
+            $this->namedRoutes[$name] = $route;
+        }
+
         $this->routes[] = $route;
+    }
+
+    public function named(string $name): ?Route
+    {
+        return $this->namedRoutes[$name] ?? null;
+    }
+
+    /**
+     * @param array<string, string|int> $parameters
+     */
+    public function url(string $name, array $parameters = []): string
+    {
+        $route = $this->named($name);
+        if ($route === null) {
+            throw new InvalidArgumentException('Unknown route name: ' . $name);
+        }
+
+        return $route->pattern()->generate($parameters);
     }
 
     public function match(Request $request): ?Route

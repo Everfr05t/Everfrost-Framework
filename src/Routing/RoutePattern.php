@@ -227,4 +227,59 @@ final readonly class RoutePattern
             throw new InvalidArgumentException('Invalid route path.');
         }
     }
+
+    /**
+     * @param array<string, string|int> $parameters
+     */
+    public function generate(array $parameters = []): string
+    {
+        foreach (array_keys($parameters) as $name) {
+            if (!in_array($name, $this->parameterNames, true)) {
+                throw new InvalidArgumentException('Unknown route parameter: '. $name);
+            }
+        }
+
+        $parts = [];
+        $expected = [];
+        $optionalOmitted = false;
+
+        foreach ($this->segments as $segment) {
+            $name = $segment['name'];
+            if ($name === null) {
+                $parts[] = $segment['literal'];
+                continue;
+            }
+
+            if (!isset($parameters[$name])) {
+                if (!$segment['optional']) {
+                    throw new InvalidArgumentException('Missing route parameter: ' . $name);
+                }
+
+                $optionalOmitted = true;
+                continue;
+            }
+
+            if ($optionalOmitted) {
+                throw new InvalidArgumentException('Optional route parameters cannot be skipped.');
+            }
+
+            $value = (string) $parameters[$name];
+            if ($value === '' || $value === '.' || $value === '..' || str_contains($value, '/') || str_contains($value, '\\')
+                || preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+                throw new InvalidArgumentException('Invalid route parameter: ' . $name);
+            }
+
+            $encoded = rawurlencode($value);
+
+            $parts[] = $encoded;
+            $expected[$name] = $encoded;
+        }
+
+        $path = '/' . implode('/', $parts);
+        if ($this->match($path) !== $expected) {
+            throw new InvalidArgumentException('Generated path does not match route pattern.');
+        }
+
+        return $path;
+    }
 }

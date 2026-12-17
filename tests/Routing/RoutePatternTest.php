@@ -291,4 +291,110 @@ final class RoutePatternTest extends TestCase
             'required-parameter' => ['/archive/{year?}/{month}'],
         ];
     }
+
+    public function testItGeneratesStaticPaths(): void
+    {
+        $pattern = new RoutePattern('/projects');
+
+        self::assertSame('/projects', $pattern->generate());
+        $root = new RoutePattern('/');
+
+        self::assertSame('/', $root->generate());
+    }
+
+    public function testItGeneratesDynamicPaths(): void
+    {
+        $pattern = new RoutePattern('/projects/{id}/rooms/{room}');
+
+        self::assertSame(
+            '/projects/42/rooms/main%20hall',
+            $pattern->generate([
+                'id' => 42,
+                'room' => 'main hall',
+            ])
+        );
+    }
+
+    public function testItGeneratesOptionalPaths(): void
+    {
+        $pattern = new RoutePattern('/archive/{year?}/{month?}');
+
+        self::assertSame('/archive', $pattern->generate());
+        self::assertSame('/archive/2026', $pattern->generate(['year' => 2026]));
+        self::assertSame(
+            '/archive/2026/12',
+            $pattern->generate([
+                'year' => 2026,
+                'month' => 12,
+            ])
+        );
+    }
+
+    public function testItRejectsMissingParameters(): void
+    {
+        $pattern = new RoutePattern('/projects/{id}');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Missing route parameter: id');
+
+        $pattern->generate();
+    }
+
+    public function testItRejectsSkippedOptionalParameters(): void
+    {
+        $pattern = new RoutePattern('/archive/{year?}/{month?}');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Optional route parameters cannot be skipped.');
+
+        $pattern->generate(['month' => 12]);
+    }
+
+    public function testItRejectsUnknownGenerationParameters(): void
+    {
+        $pattern = new RoutePattern('/projects/{id}');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Unknown route parameter: name');
+
+        $pattern->generate(['id' => 42, 'name' => 'test',]);
+    }
+
+    public function testItRespectsConstraintsWhenGeneratingPaths(): void
+    {
+        $pattern = new RoutePattern('/projects/{id}', ['id' => '[0-9]+']);
+
+        self::assertSame('/projects/42', $pattern->generate(['id' => 42]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Generated path does not match route pattern.');
+
+        $pattern->generate(['id' => 'abc']);
+    }
+
+    #[DataProvider('invalidGenerationParameterProvider')]
+    public function testItRejectsInvalidGenerationParameters(string $value): void
+    {
+        $pattern = new RoutePattern('/rooms/{room}');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Invalid route parameter: room');
+
+        $pattern->generate(['room' => $value]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+    */
+    public static function invalidGenerationParameterProvider(): array
+    {
+        return [
+            'empty' => [''],
+            'slash' => ['room/library'],
+            'backslash' => ['room\library'],
+            'current-directory' => ['.'],
+            'parent-directory' => ['..'],
+            'control-character' => ["room\n"],
+        ];
+    }
 }

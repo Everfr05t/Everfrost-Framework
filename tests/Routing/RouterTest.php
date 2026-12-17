@@ -10,6 +10,7 @@ use Everfrost\Framework\Routing\Exception\MethodNotAllowedException;
 use Everfrost\Framework\Routing\Exception\RouteNotFoundException;
 use Everfrost\Framework\Routing\Route;
 use Everfrost\Framework\Routing\Router;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 final class RouterTest extends TestCase
@@ -473,5 +474,84 @@ final class RouterTest extends TestCase
         $router->add(new Route('OPTIONS', '/projects', $handler));
 
         self::assertSame(['GET', 'HEAD', 'OPTIONS'], $router->allowedMethods('/projects'));
+    }
+
+    public function testItFindsNamedRoutes(): void
+    {
+        $router = new Router();
+
+        $route = new Route(
+            'GET',
+            '/projects',
+            static fn (Request $request): Response => Response::text('OK'),
+            name: 'projects.index'
+        );
+
+        $router->add($route);
+
+        self::assertSame($route, $router->named('projects.index'));
+        self::assertNull($router->named('unknown'));
+    }
+
+    public function testItGeneratesUrlsFromNamedRoutes(): void
+    {
+        $router = new Router();
+
+        $router->add(
+            new Route(
+                'GET',
+                '/projects/{id}',
+                static fn (Request $request): Response => Response::text('OK'),
+                constraints: ['id' => '[0-9]+'],
+                name: 'projects.show'
+            )
+        );
+
+        $path = $router->url('projects.show', ['id' => 42]);
+
+        self::assertSame('/projects/42', $path);
+
+        $match = $router->resolveOrFail(new Request('GET', $path));
+
+        self::assertSame('42', $match->parameter('id'));
+        self::assertSame('projects.show', $match->route()->name());
+    }
+
+    public function testItRejectsUnknownRouteNames(): void
+    {
+        $router = new Router();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Unknown route name: projects.show');
+
+        $router->url('projects.show');
+    }
+
+    public function testItRejectsDuplicateRouteNames(): void
+    {
+        $router = new Router();
+
+        $handler = static fn (Request $request): Response => Response::text('OK');
+
+        $router->add(
+            new Route(
+                'GET',
+                '/projects',
+                $handler,
+                name: 'projects.index'
+            )
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Duplicate route name: projects.index');
+
+        $router->add(
+            new Route(
+                'POST',
+                '/projects',
+                $handler,
+                name: 'projects.index'
+            )
+        );
     }
 }

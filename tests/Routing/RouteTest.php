@@ -207,4 +207,37 @@ final class RouteTest extends TestCase
         self::assertTrue($route->matches(HttpMethod::GET, '/projects/42'));
         self::assertFalse($route->matches(HttpMethod::GET, '/projects/abc'));
     }
+
+    public function testItSupportsNamedRoutes(): void
+    {
+        $route = new Route(
+            HttpMethod::GET,
+            '/projects/{id}',
+            static fn (Request $request): Response => Response::text('OK'),
+            name: 'projects.show'
+        );
+
+        self::assertSame('projects.show', $route->name());
+
+        $unnamed = new Route(
+            HttpMethod::GET,
+            '/',
+            static fn (Request $request): Response => Response::text('OK')
+        );
+
+        self::assertNull($unnamed->name());
+    }
+
+    public function testItRejectsInvalidRouteNames(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Invalid route name.');
+
+        new Route(
+            HttpMethod::GET,
+            '/projects',
+            static fn (Request $request): Response => Response::text('OK'),
+            name: 'invalid route'
+        );
+    }
 }
