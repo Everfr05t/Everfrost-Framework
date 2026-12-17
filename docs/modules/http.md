@@ -36,8 +36,8 @@ The HTTP module does not require additional runtime libraries.
 The `Request` class represents an incoming HTTP request.
 
 ```php
-use Everfrost\Framework\Http\HttpMethod;
-use Everfrost\Framework\Http\Request;
+use Everfrost\Silverweave\Http\HttpMethod;
+use Everfrost\Silverweave\Http\Request;
 
 $request = new Request(
     method: HttpMethod::GET,
@@ -52,7 +52,7 @@ Use `RequestFactory` to create a request from the current PHP
 execution environment.
 
 ```php
-use Everfrost\Framework\Http\RequestFactory;
+use Everfrost\Silverweave\Http\RequestFactory;
 
 $request = (new RequestFactory())->fromGlobals();
 ```
@@ -169,7 +169,7 @@ The following exceptions may be thrown:
 | RequestBodyTooLargeException | 413 |
 
 These exceptions are located in the
-`Everfrost\Framework\Http\Exception` namespace.
+`Everfrost\Silverweave\Http\Exception` namespace.
 
 Applications are responsible for converting these exceptions
 into appropriate HTTP responses.
@@ -180,7 +180,7 @@ The `HeaderBag` class provides immutable, case-insensitive,
 multi-valued HTTP header management.
 
 ```php
-use Everfrost\Framework\Http\HeaderBag;
+use Everfrost\Silverweave\Http\HeaderBag;
 
 $headers = new HeaderBag([
     'Accept' => 'application/json',
@@ -224,9 +224,9 @@ Only string cookie values are retained by the request factory.
 ### Creating cookies
 
 ```php
-use Everfrost\Framework\Http\Cookie\Cookie;
-use Everfrost\Framework\Http\Cookie\SameSite;
-use Everfrost\Framework\Http\Response;
+use Everfrost\Silverweave\Http\Cookie\Cookie;
+use Everfrost\Silverweave\Http\Cookie\SameSite;
+use Everfrost\Silverweave\Http\Response;
 
 $response = Response::text('Preferences updated')
     ->withCookie(
@@ -317,8 +317,8 @@ restrictions, and generate trusted storage destinations.
 The `Response` class represents an outgoing HTTP response.
 
 ```php
-use Everfrost\Framework\Http\HttpStatus;
-use Everfrost\Framework\Http\Response;
+use Everfrost\Silverweave\Http\HttpStatus;
+use Everfrost\Silverweave\Http\Response;
 
 $response = new Response(
     body: 'Everfrost',
@@ -462,7 +462,7 @@ The `ContentDisposition` class supports attachment and inline
 dispositions.
 
 ```php
-use Everfrost\Framework\Http\ContentDisposition;
+use Everfrost\Silverweave\Http\ContentDisposition;
 
 ContentDisposition::attachment('report.pdf');
 ContentDisposition::inline('report.pdf');
@@ -544,9 +544,9 @@ The `ResponseEmitter` class sends responses through the
 native PHP HTTP environment.
 
 ```php
-use Everfrost\Framework\Http\RequestFactory;
-use Everfrost\Framework\Http\Response;
-use Everfrost\Framework\Http\ResponseEmitter;
+use Everfrost\Silverweave\Http\RequestFactory;
+use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Http\ResponseEmitter;
 
 $request = (new RequestFactory())->fromGlobals();
 

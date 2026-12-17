@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\HttpMethod;
-use Everfrost\Framework\Http\Request;
-use Everfrost\Framework\Http\Upload\UploadedFile;
-use Everfrost\Framework\Http\Upload\UploadError;
+use Everfrost\Silverweave\Http\HttpMethod;
+use Everfrost\Silverweave\Http\Request;
+use Everfrost\Silverweave\Http\Upload\UploadedFile;
+use Everfrost\Silverweave\Http\Upload\UploadError;
 use PHPUnit\Framework\TestCase;
 
 final class RequestTest extends TestCase

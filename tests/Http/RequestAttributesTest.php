@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\Request;
+use Everfrost\Silverweave\Http\Request;
 use PHPUnit\Framework\TestCase;
 
 final class RequestAttributesTest extends TestCase

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http\Upload;
+namespace Everfrost\Silverweave\Tests\Http\Upload;
 
-use Everfrost\Framework\Http\Upload\UploadedFileFactory;
-use Everfrost\Framework\Http\Upload\UploadError;
+use Everfrost\Silverweave\Http\Upload\UploadedFileFactory;
+use Everfrost\Silverweave\Http\Upload\UploadError;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

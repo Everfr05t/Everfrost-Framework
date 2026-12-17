@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http\Upload;
+namespace Everfrost\Silverweave\Http\Upload;
 
 use InvalidArgumentException;
 

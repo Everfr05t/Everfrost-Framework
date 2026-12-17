@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http;
+namespace Everfrost\Silverweave\Http;
 
-use Everfrost\Framework\Http\Upload\UploadedFile;
+use Everfrost\Silverweave\Http\Upload\UploadedFile;
 
 final readonly class Request
 {

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Routing;
+namespace Everfrost\Silverweave\Tests\Routing;
 
-use Everfrost\Framework\Http\Request;
-use Everfrost\Framework\Http\Response;
-use Everfrost\Framework\Routing\Route;
-use Everfrost\Framework\Routing\RouteMatch;
+use Everfrost\Silverweave\Http\Request;
+use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Routing\Route;
+use Everfrost\Silverweave\Routing\RouteMatch;
 use PHPUnit\Framework\TestCase;
 
 final class RouteMatchTest extends TestCase

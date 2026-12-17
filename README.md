@@ -1,6 +1,6 @@
-# Everfrost Framework
+# Silverweave
 
-Everfrost Framework is a modular and lightweight PHP framework designed to provide reliable foundations for web applications and services.
+Silverweave is a modular PHP framework designed to provide consistent foundation for applications within the Everfrost ecosystem.
 
 ## Objectives
 
@@ -39,7 +39,7 @@ composer check
 
 ## Project Status
 
-Everfrost Framework is currently under initial development.
+Silverweave is currently under initial development.
 
 ## License
 

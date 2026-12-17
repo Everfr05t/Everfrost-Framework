@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

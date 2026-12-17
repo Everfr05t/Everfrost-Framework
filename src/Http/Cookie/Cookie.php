@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http\Cookie;
+namespace Everfrost\Silverweave\Http\Cookie;
 
 use InvalidArgumentException;
 

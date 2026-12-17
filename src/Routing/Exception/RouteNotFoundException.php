@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Routing\Exception;
+namespace Everfrost\Silverweave\Routing\Exception;
 
 use RuntimeException;
 

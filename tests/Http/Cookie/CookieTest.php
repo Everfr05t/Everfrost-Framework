@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http\Cookie;
+namespace Everfrost\Silverweave\Tests\Http\Cookie;
 
-use Everfrost\Framework\Http\Cookie\Cookie;
-use Everfrost\Framework\Http\Cookie\SameSite;
+use Everfrost\Silverweave\Http\Cookie\Cookie;
+use Everfrost\Silverweave\Http\Cookie\SameSite;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

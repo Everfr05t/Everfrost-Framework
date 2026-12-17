@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http;
+namespace Everfrost\Silverweave\Http;
 
 use Closure;
-use Everfrost\Framework\Http\Cookie\Cookie;
+use Everfrost\Silverweave\Http\Cookie\Cookie;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;

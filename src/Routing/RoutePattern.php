@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Routing;
+namespace Everfrost\Silverweave\Routing;
 
 use InvalidArgumentException;
 

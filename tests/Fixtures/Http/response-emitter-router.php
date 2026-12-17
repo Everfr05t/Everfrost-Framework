@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Everfrost\Framework\Http\Cookie\Cookie;
-use Everfrost\Framework\Http\HttpStatus;
-use Everfrost\Framework\Http\RequestFactory;
-use Everfrost\Framework\Http\Response;
-use Everfrost\Framework\Http\ResponseEmitter;
+use Everfrost\Silverweave\Http\Cookie\Cookie;
+use Everfrost\Silverweave\Http\HttpStatus;
+use Everfrost\Silverweave\Http\RequestFactory;
+use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Http\ResponseEmitter;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\Exception\InvalidJsonBodyException;
-use Everfrost\Framework\Http\Exception\RequestBodyTooLargeException;
-use Everfrost\Framework\Http\RequestFactory;
+use Everfrost\Silverweave\Http\Exception\InvalidJsonBodyException;
+use Everfrost\Silverweave\Http\Exception\RequestBodyTooLargeException;
+use Everfrost\Silverweave\Http\RequestFactory;
 use PHPUnit\Framework\TestCase;
 
 final class RequestFactoryTest extends TestCase

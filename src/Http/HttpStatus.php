@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http;
+namespace Everfrost\Silverweave\Http;
 
 enum HttpStatus: int
 {

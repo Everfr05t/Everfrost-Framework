@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http;
+namespace Everfrost\Silverweave\Http;
 
-use Everfrost\Framework\Http\Exception\InvalidJsonBodyException;
-use Everfrost\Framework\Http\Exception\RequestBodyTooLargeException;
-use Everfrost\Framework\Http\Upload\UploadedFileFactory;
+use Everfrost\Silverweave\Http\Exception\InvalidJsonBodyException;
+use Everfrost\Silverweave\Http\Exception\RequestBodyTooLargeException;
+use Everfrost\Silverweave\Http\Upload\UploadedFileFactory;
 use JsonException;
 use RuntimeException;
 

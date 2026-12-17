@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\HeaderBag;
+use Everfrost\Silverweave\Http\HeaderBag;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
