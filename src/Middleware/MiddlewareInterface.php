@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Middleware;
+namespace Everfrost\Silverweave\Middleware;
 
 use Closure;
-use Everfrost\Framework\Http\Request;
-use Everfrost\Framework\Http\Response;
+use Everfrost\Silverweave\Http\Request;
+use Everfrost\Silverweave\Http\Response;
 
 interface MiddlewareInterface
 {

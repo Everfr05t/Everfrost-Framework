@@ -3,9 +3,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Routing;
+namespace Everfrost\Silverweave\Tests\Routing;
 
-use Everfrost\Framework\Routing\RoutePattern;
+use Everfrost\Silverweave\Routing\RoutePattern;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

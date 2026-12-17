@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Http\Exception;
+namespace Everfrost\Silverweave\Http\Exception;
 
 use RuntimeException;
 

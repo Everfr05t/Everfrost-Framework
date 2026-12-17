@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\HttpMethod;
+use Everfrost\Silverweave\Http\HttpMethod;
 use PHPUnit\Framework\TestCase;
 
 final class HttpMethodTest extends TestCase

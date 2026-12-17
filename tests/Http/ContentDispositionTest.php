@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\ContentDisposition;
+use Everfrost\Silverweave\Http\ContentDisposition;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

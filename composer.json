@@ -1,6 +1,6 @@
 {
-    "name": "everfrost/framework",
-    "description": "A modular and lightweight PHP framework for building web applications and services.",
+    "name": "everfrost/silverweave",
+    "description": "Application development framework for the Everfrost ecosystem.",
     "type": "library",
     "license": "MPL-2.0",
     "keywords": [
@@ -21,12 +21,12 @@
     },
     "autoload": {
         "psr-4": {
-            "Everfrost\\Framework\\": "src/"
+            "Everfrost\\Silverweave\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Everfrost\\Framework\\Tests\\": "tests/"
+            "Everfrost\\Silverweave\\Tests\\": "tests/"
         }
     },
     "scripts": {

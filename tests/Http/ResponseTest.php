@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\Cookie\Cookie;
-use Everfrost\Framework\Http\HttpStatus;
-use Everfrost\Framework\Http\Response;
+use Everfrost\Silverweave\Http\Cookie\Cookie;
+use Everfrost\Silverweave\Http\HttpStatus;
+use Everfrost\Silverweave\Http\Response;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

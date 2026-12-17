@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Http;
+namespace Everfrost\Silverweave\Tests\Http;
 
-use Everfrost\Framework\Http\HttpStatus;
+use Everfrost\Silverweave\Http\HttpStatus;
 use PHPUnit\Framework\TestCase;
 
 final class HttpStatusTest extends TestCase

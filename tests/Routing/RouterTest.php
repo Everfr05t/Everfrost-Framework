@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Tests\Routing;
+namespace Everfrost\Silverweave\Tests\Routing;
 
-use Everfrost\Framework\Http\Request;
-use Everfrost\Framework\Http\Response;
-use Everfrost\Framework\Routing\Exception\MethodNotAllowedException;
-use Everfrost\Framework\Routing\Exception\RouteNotFoundException;
-use Everfrost\Framework\Routing\Route;
-use Everfrost\Framework\Routing\Router;
+use Everfrost\Silverweave\Http\Request;
+use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Routing\Exception\MethodNotAllowedException;
+use Everfrost\Silverweave\Routing\Exception\RouteNotFoundException;
+use Everfrost\Silverweave\Routing\Route;
+use Everfrost\Silverweave\Routing\Router;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

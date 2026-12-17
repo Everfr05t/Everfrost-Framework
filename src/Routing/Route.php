@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Everfrost\Framework\Routing;
+namespace Everfrost\Silverweave\Routing;
 
 use Closure;
-use Everfrost\Framework\Http\HttpMethod;
-use Everfrost\Framework\Http\Request;
-use Everfrost\Framework\Http\Response;
-use Everfrost\Framework\Middleware\MiddlewareInterface;
+use Everfrost\Silverweave\Http\HttpMethod;
+use Everfrost\Silverweave\Http\Request;
+use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Middleware\MiddlewareInterface;
 use InvalidArgumentException;
 
 final readonly class Route
