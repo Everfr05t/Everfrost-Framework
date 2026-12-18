@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Everfrost\Silverweave\Routing;
 
+use Closure;
 use Everfrost\Silverweave\Http\HttpMethod;
 use Everfrost\Silverweave\Http\Request;
 use Everfrost\Silverweave\Http\Response;
+use Everfrost\Silverweave\Middleware\MiddlewareInterface;
 use Everfrost\Silverweave\Routing\Exception\MethodNotAllowedException;
 use Everfrost\Silverweave\Routing\Exception\RouteNotFoundException;
 use InvalidArgumentException;
@@ -31,6 +33,17 @@ final class Router
         }
 
         $this->routes[] = $route;
+    }
+
+    /**
+     * @param Closure(RouteGroup): void $register
+     * @param list<MiddlewareInterface> $middlewares
+     */
+    public function group(string $prefix, Closure $register, array $middlewares = [], string $namePrefix = ''): void
+    {
+        $group = new RouteGroup($this, $prefix, $middlewares, $namePrefix);
+
+        $register($group);
     }
 
     public function named(string $name): ?Route
