@@ -41,7 +41,10 @@ final class RouteRegistrarTest extends TestCase
     {
         $router = new Router();
 
-        $router->register('PROPFIND', '/resources', static fn (Request $request): Response =>
+        $router->register(
+            'PROPFIND',
+            '/resources',
+            static fn (Request $request): Response =>
             Response::text('OK')
         );
 
@@ -55,7 +58,9 @@ final class RouteRegistrarTest extends TestCase
     {
         $router = new Router();
 
-        $router->register(HttpMethod::POST, '/projects',
+        $router->register(
+            HttpMethod::POST,
+            '/projects',
             static fn (Request $request): Response =>
                 Response::text('Created')
         );
@@ -71,7 +76,9 @@ final class RouteRegistrarTest extends TestCase
         $router = new Router();
         $middleware = $this->createStub(MiddlewareInterface::class);
 
-        $router->get('/projects/{id}', static fn (Request $request): Response => Response::text('Project'),
+        $router->get(
+            '/projects/{id}',
+            static fn (Request $request): Response => Response::text('Project'),
             middlewares: [$middleware],
             constraints: ['id' => '[0-9]+'],
             name: 'projects.show'
@@ -94,8 +101,12 @@ final class RouteRegistrarTest extends TestCase
         $parentMiddleware = $this->createStub(MiddlewareInterface::class);
         $routeMiddleware = $this->createStub(MiddlewareInterface::class);
 
-        $router->group('/api', static function (RouteGroup $group) use ($routeMiddleware): void {
-                $group->get('/projects/{id}', static fn (Request $request): Response =>
+        $router->group(
+            '/api',
+            static function (RouteGroup $group) use ($routeMiddleware): void {
+                $group->get(
+                    '/projects/{id}',
+                    static fn (Request $request): Response =>
                         Response::text('Project'),
                     middlewares: [$routeMiddleware],
                     constraints: ['id' => '[0-9]+'],
@@ -111,7 +122,9 @@ final class RouteRegistrarTest extends TestCase
         self::assertNotNull($route);
         self::assertSame('api.projects.show', $route->name());
         self::assertSame([$parentMiddleware, $routeMiddleware], $route->middlewares());
-        self::assertSame('/api/projects/42', $router->url(
+        self::assertSame(
+            '/api/projects/42',
+            $router->url(
                 'api.projects.show',
                 ['id' => 42]
             )

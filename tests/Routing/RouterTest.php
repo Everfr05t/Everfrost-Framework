@@ -153,29 +153,27 @@ final class RouterTest extends TestCase
         self::assertNull($router->resolve(new Request('GET', '/clients/42')));
     }
 
-    public function testItPreservesRegistrationOrder(): void
+    public function testItPreservesRegistrationOrderForEqualPriorities(): void
     {
         $router = new Router();
 
         $first = new Route(
             'GET',
             '/projects/{id}',
-            static fn (Request $request): Response => Response::text('First')
+            static fn (Request $request): Response => Response::text('First'),
+            constraints: ['id' => '[0-9]+']
         );
         $second = new Route(
             'GET',
-            '/projects/new',
-            static fn (Request $request): Response => Response::text('Second')
+            '/projects/{number}',
+            static fn (Request $request): Response => Response::text('Second'),
+            constraints: ['number' => '[0-9]{1,5}']
         );
 
         $router->add($first);
         $router->add($second);
 
-        $match = $router->resolve(new Request('GET', '/projects/new'));
-
-        self::assertNotNull($match);
-        self::assertSame($first, $match->route());
-        self::assertSame('new', $match->parameter('id'));
+        self::assertSame($first, $router->match(new Request('GET', '/projects/42')));
     }
 
     public function testItResolvesOrFailsSuccessfully(): void

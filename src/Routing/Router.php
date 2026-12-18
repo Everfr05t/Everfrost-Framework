@@ -23,18 +23,29 @@ final class Router
     /** @var array<string, Route> */
     private array $namedRoutes = [];
 
+    /** @var array<string, true> */
+    private array $routeSignatures = [];
+
     public function add(Route $route): void
     {
         $name = $route->name();
-        if ($name !== null) {
-            if (isset($this->namedRoutes[$name])) {
-                throw new InvalidArgumentException('Duplicate route name: ' . $name);
-            }
+        if ($name !== null && isset($this->namedRoutes[$name])) {
+            throw new InvalidArgumentException('Duplicate route name: ' . $name);
+        }
 
-            $this->namedRoutes[$name] = $route;
+        $signature = RoutePrecedence::signature($route);
+        if (isset($this->routeSignatures[$signature])) {
+            throw new InvalidArgumentException('Duplicate route: '. $route->method() . ' ' . $route->path());
         }
 
         $this->routes[] = $route;
+        $this->routeSignatures[$signature] = true;
+
+        if ($name !== null) {
+            $this->namedRoutes[$name] = $route;
+        }
+
+        usort($this->routes, RoutePrecedence::compare(...));
     }
 
     /**
