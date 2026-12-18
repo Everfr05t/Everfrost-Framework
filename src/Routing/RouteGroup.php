@@ -10,6 +10,8 @@ use InvalidArgumentException;
 
 final readonly class RouteGroup
 {
+    use RouteRegistrarTrait;
+
     private string $prefix;
 
     /**

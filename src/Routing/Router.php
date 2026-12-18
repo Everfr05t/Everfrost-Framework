@@ -15,6 +15,8 @@ use InvalidArgumentException;
 
 final class Router
 {
+    use RouteRegistrarTrait;
+
     /** @var list<Route> */
     private array $routes = [];
 
